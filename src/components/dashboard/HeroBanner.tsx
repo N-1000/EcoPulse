@@ -29,7 +29,7 @@ const HeroBanner = ({ onExploreMap, onOpenChat }: HeroBannerProps) => {
 
       {/* ── Nueva Ilustración HD de Cali (16:9 de ultra alta resolución) ── */}
       <img
-        src="/images/cali.png"
+        src={`${import.meta.env.BASE_URL}images/cali.png`}
         alt="Santiago de Cali - Cristo Rey y Farallones"
         className="absolute inset-0 w-full h-full object-cover object-[center_35%] opacity-95 scale-100"
       />

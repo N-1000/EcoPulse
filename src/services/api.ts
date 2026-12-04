@@ -16,6 +16,7 @@ import type {
   TangaraNode,
   WeeklyTrend,
   UIAction,
+  DecisionTrace,
 } from '../types';
 import { calculateNodeMetrics, EMPTY_METRICS } from '../utils/nodeMetrics';
 
@@ -281,7 +282,7 @@ export const fetchHealthyRoute = (start: [number, number], end: [number, number]
 export const askChatbot = async (
   message: string,
   currentPage: string = 'inicio'
-): Promise<{ reply: string; aiActions?: UIAction[] }> => {
+): Promise<{ reply: string; aiActions?: UIAction[]; trace?: DecisionTrace[] }> => {
   try {
     const response = await fetch(`${API_BASE_URL}/api/chat/`, {
       method: 'POST',
@@ -300,6 +301,7 @@ export const askChatbot = async (
     return {
       reply: data.reply ?? data.response ?? '',
       aiActions: data.aiActions ?? data.ai_actions ?? [],
+      trace: data.trace ?? [],
     };
   } catch (error) {
     console.warn('[EcoPulse] Backend offline o error en IA — usando fallback local.');

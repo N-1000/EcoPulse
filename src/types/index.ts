@@ -34,6 +34,19 @@ export interface Message {
   /** Extraído de un UIAction type="suggest_options" en aiActions -- se
    * renderiza como botones debajo de este mensaje puntual. */
   suggestedOptions?: SuggestedOption[];
+  /** Cómo resolvió MuadDib cada cláusula. Solo llega si el backend corre
+   * con EXPONER_TRAZA_MUADDIB=true (la demo pública). */
+  trace?: DecisionTrace[];
+}
+
+/** Backend: models/chat.py::DecisionTrace. */
+export interface DecisionTrace {
+  nivel: number;
+  intencion: string | null;
+  confianza: number;
+  clausula: string;
+  motivos_escalada: string[];
+  candidato_descartado: string | null;
 }
 
 // --------------------------------------------------

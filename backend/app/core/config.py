@@ -62,6 +62,12 @@ class Settings(BaseSettings):
     # sin serlo. Poner ENABLE_DEV_ENDPOINTS=true solo en dev local.
     enable_dev_endpoints: bool = False
 
+    # Traza de MuadDib en cada respuesta del chat (nivel, intención, confianza,
+    # motivos de escalada). Pensado para la demo pública: muestra cómo decide
+    # el router sin LLM. Default False: en producción no se expone la
+    # confianza del clasificador (le facilita a un tercero tantear los umbrales).
+    exponer_traza_muaddib: bool = False
+
     @property
     def cors_origins_list(self) -> list[str]:
         """Convierte la cadena separada por comas en una lista limpia."""
