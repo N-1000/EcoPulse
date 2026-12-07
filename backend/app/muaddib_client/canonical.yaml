@@ -225,6 +225,46 @@ intents:
       - "vamos de borondo por cali"
       - "quiero conocer cali hoy"
 
+  # --- Navegacion y ruta saludable: agregado 2026-12-07 ---
+  # Hasta aca estas 3 intenciones existian solo en rules_nivel0.yaml, que
+  # exige la frase exacta: "quiero ver el mapa", "vuelve al inicio" o "que
+  # ruta me recomiendas para correr" caian en Nivel 1 contra intenciones
+  # ajenas y escalaban (docs/pendientes-config-ecopulse.md de MuadDib).
+  # Mismo action/efecto/sensitive que en rules_nivel0.yaml. Las frases de
+  # ese documento NO estan copiadas aca a proposito: se usan como casos
+  # fuera de muestra en backend/scripts/medir_config_demo.py.
+
+  - name: consultar_ruta_saludable
+    efecto: consulta
+    action: ["navigate"]
+    sensitive: false
+    phrases:
+      - "cual es la ruta mas saludable"
+      - "muestrame la ruta saludable"
+      - "por donde voy para respirar aire mas limpio"
+      - "traza una ruta con menos contaminacion"
+      - "que camino tiene mejor aire para ir a trotar"
+
+  - name: navegar_mapa
+    efecto: consulta
+    action: ["navigate"]
+    sensitive: false
+    phrases:
+      - "muestrame el mapa"
+      - "abre el mapa de monitoreo"
+      - "llevame al mapa"
+      - "quiero ir al mapa interactivo"
+
+  - name: navegar_inicio
+    efecto: consulta
+    action: ["navigate"]
+    sensitive: false
+    phrases:
+      - "llevame a la pagina principal"
+      - "regresa a la pantalla de inicio"
+      - "quiero volver al principio"
+      - "ir al home"
+
   # --- Reconocida-sin-capacidad: el router la reconoce, action: [] ---
   # EcoPulse escribe el texto de respuesta a partir del intent_name.
 
