@@ -1,0 +1,25 @@
+# Caddy en la VM, fuera de Docker (paquete oficial, servicio caddy.service).
+# DOMINIO llega por /etc/default/caddy (lo escribe arranque.sh). Con un nombre
+# de dominio Caddy saca y renueva el certificado solo (puertos 80 y 443 abiertos).
+# UPSTREAM existe solo para que el test lo apunte a otro puerto.
+{$DOMINIO} {
+	encode zstd gzip
+
+	# El chat acepta 500 caracteres; 64 KB sobra para cualquier request legítimo.
+	request_body {
+		max_size 64KB
+	}
+
+	reverse_proxy {$UPSTREAM:127.0.0.1:8000} {
+		# Explícito y no por default de Caddy: el X-Forwarded-For que mande el
+		# cliente se descarta y se reemplaza por la IP del peer TCP real.
+		header_up X-Forwarded-For {remote_host}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+}
