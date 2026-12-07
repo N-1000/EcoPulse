@@ -52,6 +52,13 @@
 #      ahora lo hubiera bloqueado al arranque, asi que la correccion en
 #      el origen ya no es opcional. El parche temporal del lado de
 #      EcoPulse (chat.py) se retira en el mismo commit.
+#
+# ACTUALIZACION 2026-12-07 (demo publica): las 4 preguntas sugeridas del
+# chat (EcopulseChat.tsx) y los saludos "buenas"/"buenos dias"/"buenas
+# noches"/"buen dia" entran como frase exacta, para que no dependan del
+# score de Nivel 1 (lo vigila backend/tests/test_frases_fijas_demo.py).
+# Las frases se escriben con ñ: normalize() la protege, asi que la frase
+# "calidad del aire manana" nunca coincidia con "calidad del aire mañana".
 
 client: ecopulse
 
@@ -65,6 +72,10 @@ intents:
       - "chao"
       - "como estas"
       - "todo bien por aca"
+      - "buenas"
+      - "buenos dias"
+      - "buenas noches"
+      - "buen dia"
     entity: []
     action: ["reply_greeting"]
     sensitive: false
@@ -74,14 +85,27 @@ intents:
     phrases:
       - "nodo con mayor contaminacion"
       - "mas contaminado"
+      - "cual es el nodo con mayor contaminacion ahora mismo"
     entity: []
     action: ["navigate"]
+    sensitive: false
+
+  # Declarada tambien en canonical.yaml (mismo action/efecto/sensitive).
+  # Aca solo para la pregunta sugerida del chat (EcopulseChat.tsx), que
+  # llega siempre igual y no debe depender del score de Nivel 1.
+  - name: consultar_ranking_nodos_ica
+    efecto: consulta
+    phrases:
+      - "que comunas tienen el aire mas limpio en cali"
+    entity: []
+    action: ["show_node_ranking"]
     sensitive: false
 
   - name: consultar_pronostico
     efecto: consulta
     phrases:
-      - "calidad del aire manana"
+      - "calidad del aire mañana"
+      - "cual sera la calidad del aire mañana"
       - "pronostico"
       - "prediccion"
     entity: []
@@ -92,6 +116,7 @@ intents:
     efecto: consulta
     phrases:
       - "ruta es mas saludable"
+      - "que ruta es mas saludable para salir a correr"
       - "correr"
     entity: []
     action: ["navigate"]
