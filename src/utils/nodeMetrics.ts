@@ -45,10 +45,11 @@ export const calculateNodeMetrics = (nodes: TangaraNode[]): AirQualityMetrics =>
   const activeNodes = nodes.filter(isNodeReporting);
   if (activeNodes.length === 0) return { ...EMPTY_METRICS, updatedAt: new Date() };
 
-  // El ICA no pasa por positiveValues: 0 es una medición válida, solo null/undefined es "sin dato".
-  const icaValues = activeNodes.map(n => n.measurements.ica).filter((v): v is number => v != null);
-  // PM2.5 igual que el ICA: 0 µg/m³ medido cuenta.
-  const pm25Values = activeNodes.filter(n => !isCo2OnlyNode(n)).map(n => n.measurements.pm25).filter((v): v is number => v != null && v >= 0);
+  // El ICA y el PM2.5 no pasan por positiveValues: 0 es una medición válida, solo null/undefined es "sin dato".
+  // Los nodos que solo miden CO₂ quedan fuera de los dos: su 0 es relleno, no una medición.
+  const pmNodes = activeNodes.filter(n => !isCo2OnlyNode(n));
+  const icaValues = pmNodes.map(n => n.measurements.ica).filter((v): v is number => v != null);
+  const pm25Values = pmNodes.map(n => n.measurements.pm25).filter((v): v is number => v != null && v >= 0);
   const co2Values  = positiveValues(activeNodes.map(n => n.measurements.co2));
   const tempValues = positiveValues(activeNodes.map(n => n.measurements.temperature));
   const humValues  = positiveValues(activeNodes.map(n => n.measurements.humidity));
