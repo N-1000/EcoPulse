@@ -39,7 +39,7 @@ const ContaminantesGrid = () => {
 
   const getMetricVal = (id: string) => {
     const found = metrics.contaminants?.find(c => c.id === id);
-    return found ? found.value : 0;
+    return found?.value ?? null;
   };
 
   const formattedUpdate = metrics.updatedAt
@@ -49,7 +49,10 @@ const ContaminantesGrid = () => {
       })
     : '';
 
-  const getStatus = (id: string, val: number) => {
+  const getStatus = (id: string, val: number | null) => {
+    // Sin lectura no hay nivel ni recomendación.
+    if (val == null) return { text: 'Sin datos', desc: 'No hay lecturas en vivo de esta medición.', tip: 'Sin datos para evaluarlo.', badgeColor: 'bg-gray-100 text-gray-600' };
+
     switch (id) {
       case 'pm25':
         if (val <= 12) return { text: 'Nivel Óptimo', desc: 'Material particulado fino que penetra en los pulmones.', tip: 'Excelente para actividades al aire libre.', badgeColor: 'bg-emerald-100 text-emerald-800' };
@@ -144,15 +147,15 @@ const ContaminantesGrid = () => {
                   <span className="text-xs font-bold text-[#4A4A46] uppercase tracking-wide">
                     {item.name}
                   </span>
-                  <WavyTrend trend={item.trend} color={item.color} />
+                  {item.value != null && <WavyTrend trend={item.trend} color={item.color} />}
                 </div>
 
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-4xl font-extrabold text-[#1A1A18] tabular-nums leading-none">{item.value}</span>
+                  <span className="text-4xl font-extrabold text-[#1A1A18] tabular-nums leading-none">{item.value ?? '—'}</span>
                   <span className="text-sm font-semibold text-[#6B6B67]">{item.unit}</span>
                 </div>
 
-                <ScaleBar value={item.value} max={item.max} color={item.color} />
+                <ScaleBar value={item.value ?? 0} max={item.max} color={item.color} />
 
                 <span className={`self-start inline-block text-[9px] font-bold uppercase px-2 py-0.5 rounded-full ${status.badgeColor}`}>
                   {status.text}

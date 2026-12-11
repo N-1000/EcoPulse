@@ -19,6 +19,7 @@ import {
   Clock,
 } from 'lucide-react';
 import { useAirQuality } from '../../hooks/useAirQuality';
+import { useDataMode } from '../../hooks/useNodes';
 import { useCurrentWeather } from '../../hooks/useCurrentWeather';
 import { projectIca } from '../../utils/icaForecast';
 import { SIN_DATO_GRIS } from '../../utils/airQuality';
@@ -63,6 +64,7 @@ const getUvSeverity = (uv: number): { label: string; color: string } => {
 const PronosticoCard = () => {
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(0);
   const { metrics } = useAirQuality();
+  const { sinDatosEnVivo } = useDataMode();
   const currentWind = useCurrentWeather();
   const [apiData, setApiData] = useState<any | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
@@ -136,8 +138,9 @@ const PronosticoCard = () => {
 
       const wInfo = mapWmoToWeather(wCode);
 
-      const projectedIca = currentIcaBase == null
-        ? null
+      // "Hoy" es el ICA de la red tal cual; solo los días siguientes se proyectan.
+      const projectedIca = currentIcaBase == null || offset === 0
+        ? currentIcaBase
         : projectIca(currentIcaBase, { rainProbMax: rainProb, windSpeedMax: wind, uvIndexMax: uv }, offset);
       const icaLabel = projectedIca == null ? 'Sin datos' : projectedIca <= 50 ? 'Buena' : projectedIca <= 100 ? 'Moderada' : 'Dañina (Sensible)';
       const icaColor = projectedIca == null ? SIN_DATO_GRIS : projectedIca <= 50 ? '#2D6A4F' : projectedIca <= 100 ? '#D97706' : '#EA580C';
@@ -187,6 +190,8 @@ const PronosticoCard = () => {
 
   const activeDay = daysList[selectedDayIdx] || daysList[0];
   const uvInfo = getUvSeverity(activeDay.uvIndex);
+  // Solo "Hoy" con la red en vivo es una medición; en modo Pronóstico también es estimado.
+  const esMedido = (d: DayForecastData) => d.dayOffset === 0 && !sinDatosEnVivo;
   // Antes del primer fetch, daysList ya devuelve 5 días con valores de
   // reemplazo (28°C, 35% lluvia, etc.) para no romper el render — pero
   // mostrarlos tal cual es un dato falso servido como real. Mientras
@@ -304,7 +309,7 @@ const PronosticoCard = () => {
                   color: d.icaColor,
                 }}
               >
-                {d.icaEstimated == null ? 'ICA sin datos' : `ICA ~${d.icaEstimated} · ${d.icaLabel}`}
+                {d.icaEstimated == null ? 'ICA sin datos' : `ICA ${esMedido(d) ? '' : '~'}${d.icaEstimated} · ${d.icaLabel}`}
               </div>
             </div>
           );
@@ -335,7 +340,7 @@ const PronosticoCard = () => {
 
           <div className="flex items-center gap-3">
             <div className="text-right">
-              <span className="text-[10px] uppercase font-bold text-[#8C8C86] block">Proyección ICA</span>
+              <span className="text-[10px] uppercase font-bold text-[#8C8C86] block">{esMedido(activeDay) ? 'ICA actual' : 'Proyección ICA'}</span>
               <span className="text-base font-black" style={{ color: activeDay.icaColor }}>
                 {activeDay.icaEstimated == null ? 'Sin datos' : `ICA ${activeDay.icaEstimated} · ${activeDay.icaLabel}`}
               </span>

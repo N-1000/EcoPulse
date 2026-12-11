@@ -4,45 +4,33 @@
 // Sin cajas. Sin contenedores. Solo tipografía y datos.
 // ===================================================
 import { useMemo } from 'react';
-import { useNodes } from '../../hooks/useNodes';
+import { useNodes, useDataMode } from '../../hooks/useNodes';
 import { calculateNodeMetrics, isNodeReporting } from '../../utils/nodeMetrics';
 import { useCurrentWeather } from '../../hooks/useCurrentWeather';
 import { getIcaLevel, SIN_DATO_GRIS } from '../../utils/airQuality';
-
-function getCause(ica: number | null, hour: number): string {
-  if (hour >= 6  && hour <= 9)  return 'el pico de tráfico matutino';
-  if (hour >= 17 && hour <= 20) return 'el pico vehicular de la tarde y noche (retorno laboral)';
-  if (hour >= 21 || hour <= 5)  return 'la dispersión nocturna y brisa del Pacífico';
-  if (ica != null && ica <= 35)  return 'los vientos de los Farallones';
-  if (ica != null && ica >= 80)  return 'acumulación de partículas sin viento';
-  return 'condiciones atmosféricas mixtas';
-}
-
-function getTrend(hour: number): { label: string; color: string } {
-  if ((hour >= 6 && hour <= 8) || (hour >= 17 && hour <= 20))
-    return { label: 'subiendo', color: '#D05A3F' };
-  if ((hour >= 9 && hour <= 11) || hour >= 21)
-    return { label: 'bajando',  color: '#2D6A4F' };
-  return { label: 'estable', color: '#8C8C86' };
-}
 
 const PulsoNarrativo = () => {
   const { nodes, isLoading } = useNodes();
   const metrics = useMemo(() => calculateNodeMetrics(nodes), [nodes]);
   const weather = useCurrentWeather();
+  const { sinDatosEnVivo } = useDataMode();
 
   const ica   = metrics.icaGeneral;
-  const pm25  = metrics.contaminants.find(c => c.id === 'pm25')?.value ?? 0;
+  const pm25  = metrics.contaminants.find(c => c.id === 'pm25')?.value ?? null;
+  const co2   = metrics.contaminants.find(c => c.id === 'co2')?.value ?? null;
   // Temperatura de Open-Meteo, no del promedio de sensores (autocalentamiento
   // del gabinete en la mayoría de los nodos, ver useCurrentWeather).
   const temp  = weather.temperature ?? 0;
   // Humedad de Open-Meteo, mismo motivo que la temperatura.
   const hum   = weather.humidity ?? 0;
   const level = ica == null ? null : getIcaLevel(ica);
-  const hour  = new Date().getHours();
-  const cause = getCause(ica, hour);
-  const trend = getTrend(hour);
-  const count = nodes.filter(isNodeReporting).length || nodes.length;
+  // Hay lecturas de aire que mostrar; sin red en vivo, solo pueden ser la estimación del modo Pronóstico.
+  const hayLecturas = ica != null || pm25 != null || co2 != null;
+  const enVivo = hayLecturas && !sinDatosEnVivo;
+  const encabezado = enVivo ? 'En vivo' : hayLecturas ? 'Estimación' : 'Sin lecturas en vivo';
+  const colorEstado = enVivo ? '#2D6A4F' : SIN_DATO_GRIS;
+  // El número de sensores solo se anuncia cuando están midiendo.
+  const count = enVivo ? nodes.filter(isNodeReporting).length : 0;
 
   // Mientras carga — placeholder tipográfico, no skeleton de caja
   if (isLoading && ica == null) {
@@ -65,18 +53,18 @@ const PulsoNarrativo = () => {
         <div className="w-10 h-0.5 bg-[#2D6A4F]" />
         <div className="flex items-center gap-2">
           <span className="relative flex h-1.5 w-1.5">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#2D6A4F] opacity-60" />
-            <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-[#2D6A4F]" />
+            {enVivo && <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#2D6A4F] opacity-60" />}
+            <span className="relative inline-flex rounded-full h-1.5 w-1.5" style={{ backgroundColor: colorEstado }} />
           </span>
-          <span className="text-[10px] font-black text-[#2D6A4F] uppercase tracking-[0.25em]">
-            En vivo · Cali
+          <span className="text-[10px] font-black uppercase tracking-[0.25em]" style={{ color: colorEstado }}>
+            {encabezado} · Cali
           </span>
         </div>
       </div>
 
       {/* Línea 1: ICA y nivel */}
       <p
-        className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black leading-[1.1] tracking-tight text-[#1A1A18]"
+        className="font-display text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black leading-[1.1] tracking-tight text-[#1A1A18] mb-12"
       >
         {count > 0 && (
           <span className="text-[#8C8C86] font-normal">{count} sensores. </span>
@@ -93,20 +81,10 @@ const PulsoNarrativo = () => {
         )}
       </p>
 
-      {/* Línea 2: Tendencia (mismo margen izquierdo, tamaño menor) */}
-      <p
-        className="font-display text-2xl sm:text-3xl md:text-4xl font-black leading-[1.1] tracking-tight mb-12"
-      >
-        <span className="text-[#8C8C86] font-normal">Tendencia </span>
-        <span style={{ color: trend.color }}>{trend.label}</span>
-        <span className="text-[#8C8C86] font-normal"> por {cause}.</span>
-      </p>
-
-
       {/* Tres métricas — solo números y etiquetas, sin ninguna caja */}
       <div className="flex flex-wrap gap-x-12 gap-y-6">
         {[
-          { label: 'PM₂.₅',      value: pm25 > 0 ? pm25 : '—', unit: 'µg/m³' },
+          { label: 'PM₂.₅',      value: pm25 ?? '—',           unit: 'µg/m³' },
           { label: 'Temperatura', value: temp > 0 ? temp : '—', unit: '°C'    },
           { label: 'Humedad',     value: hum  > 0 ? hum  : '—', unit: '%'     },
         ].map(m => (
