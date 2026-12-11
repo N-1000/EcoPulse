@@ -44,6 +44,9 @@ jobs:
         env:
           VITE_API_URL: ${{ vars.DEMO_API_URL }}
           VITE_BASE: /EcoPulse/
+          # Bloque "Prueba esto" del chat. A la par de EXPONER_TRAZA_MUADDIB=true
+          # del backend (deploy/oracle/app.env.example).
+          VITE_MOSTRAR_TRAZA: 'true'
         run: npm run build
 
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

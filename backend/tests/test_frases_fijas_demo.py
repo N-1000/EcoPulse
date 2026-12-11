@@ -21,6 +21,7 @@ import pytest
 from intent_router.config_loader import cargar_config
 from intent_router.router import resolve
 
+from app.core.config import get_settings
 from app.muaddib_client.loader import CANONICAL_PATH, CONFIG_PATH, ENTITIES_PATH, RULES_PATH
 from app.muaddib_client.tools import HERRAMIENTAS
 
@@ -122,3 +123,42 @@ def test_frase_de_nivel0_con_enie_coincide_con_lo_que_escribe_la_persona(config)
 def test_pronostico_resuelve_en_nivel0_con_y_sin_enie(config, mensaje):
     decision = _unica_decision(mensaje, config)
     assert (decision.nivel, decision.intencion) == (0, "consultar_pronostico"), decision.motivos_escalada
+
+
+# ---- Bloque "Prueba esto" (EcopulseChat.tsx) ----
+# Tres frases que muestran la cascada a quien visita la demo. La etiqueta de
+# cada botón promete un nivel, así que acá se fija con el modelo real y por
+# el mismo camino que usa el chat (POST /api/chat/ con la traza encendida).
+_PRUEBA_ESTO: dict[str, tuple[int, str | None]] = {
+    "buenos días": (0, "saludo_cortesia"),
+    "quiero ver el mapa": (1, "navegar_mapa"),
+    "¿en dónde está lloviendo?": (2, None),
+}
+
+_PAGES_YML = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "pages.yml"
+
+
+def _prueba_esto_del_frontend() -> list[str]:
+    fuente = _CHAT_TSX.read_text(encoding="utf-8")
+    bloque = re.search(r"const PRUEBA_ESTO\b[^=]*=\s*\[(.*?)\];", fuente, re.S)
+    assert bloque is not None, f"no se encontró PRUEBA_ESTO en {_CHAT_TSX}"
+    return re.findall(r"frase:\s*'([^']*)'", bloque.group(1))
+
+
+def test_prueba_esto_del_frontend_son_las_declaradas_aca():
+    assert _prueba_esto_del_frontend() == list(_PRUEBA_ESTO)
+
+
+# El frontend no puede preguntarle al backend si expone la traza: el bloque se
+# enciende en el build de la demo.
+def test_el_build_de_la_demo_enciende_prueba_esto():
+    assert re.search(r"VITE_MOSTRAR_TRAZA:\s*'true'", _PAGES_YML.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize("frase", list(_PRUEBA_ESTO))
+def test_prueba_esto_resuelve_en_el_nivel_que_promete(client, monkeypatch, frase):
+    monkeypatch.setattr(get_settings(), "exponer_traza_muaddib", True)
+    respuesta = client.post("/api/chat/", json={"message": frase})
+    assert respuesta.status_code == 200
+    traza = respuesta.json()["trace"]
+    assert [(d["nivel"], d["intencion"]) for d in traza] == [_PRUEBA_ESTO[frase]], traza
