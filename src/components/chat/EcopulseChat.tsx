@@ -26,7 +26,7 @@ const SUGGESTED_QUESTIONS: SuggestedQuestion[] = [
   { id: 'sq1', text: '¿Cuál es el nodo con mayor contaminación ahora mismo?' },
   { id: 'sq2', text: '¿Cuál será la calidad del aire mañana?' },
   { id: 'sq3', text: '¿Qué ruta es más saludable para salir a correr?' },
-  { id: 'sq4', text: '¿Qué comunas tienen el aire más limpio en Cali?' },
+  { id: 'sq4', text: '¿Qué zonas verdes hay en Cali?' },
 ];
 
 // El `query` es la phrase EXACTA que rules_nivel0.yaml espera para cada

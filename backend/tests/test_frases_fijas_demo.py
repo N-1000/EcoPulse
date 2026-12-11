@@ -33,7 +33,7 @@ _PREGUNTAS_SUGERIDAS: dict[str, str] = {
     "¿Cuál es el nodo con mayor contaminación ahora mismo?": "consultar_nodo_mas_contaminado",
     "¿Cuál será la calidad del aire mañana?": "consultar_pronostico",
     "¿Qué ruta es más saludable para salir a correr?": "consultar_ruta_saludable",
-    "¿Qué comunas tienen el aire más limpio en Cali?": "consultar_ranking_nodos_ica",
+    "¿Qué zonas verdes hay en Cali?": "consultar_parques_zonas_verdes",
 }
 
 _SALUDOS = ["buenas", "Buenas!", "buenos días", "buenas noches", "buen día"]
@@ -65,6 +65,13 @@ def _unica_decision(mensaje, config):
 def test_pregunta_sugerida_resuelve_en_nivel0(config, pregunta):
     decision = _unica_decision(pregunta, config)
     assert (decision.nivel, decision.intencion) == (0, _PREGUNTAS_SUGERIDAS[pregunta]), decision.motivos_escalada
+
+
+# EcoPulse no tiene datos por comuna: una pregunta por comunas no se fuerza
+# en Nivel 0 a un ranking de nodos, que respondería otra cosa.
+def test_pregunta_por_comunas_no_se_fuerza_en_nivel0(config):
+    decision = _unica_decision("¿Qué comunas tienen el aire más limpio en Cali?", config)
+    assert decision.intencion != "consultar_ranking_nodos_ica"
 
 
 @pytest.mark.parametrize("saludo", _SALUDOS)
