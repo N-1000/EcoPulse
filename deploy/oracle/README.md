@@ -64,7 +64,48 @@ Por último, en GitHub, cambiá la variable de repo `DEMO_API_URL` a `https://de
 
 **Recuperación por inactividad.** Según la misma página, Oracle puede recuperar una instancia Always Free si durante 7 días se cumplen las tres condiciones: CPU en el percentil 95 por debajo del 20 %, red por debajo del 20 % y, solo en A1, memoria por debajo del 20 %. Una demo con poco tráfico cumple CPU y red seguro. La memoria es la única que se controla sin trucos: con 12 GB, 1,4 GB del backend más el sistema queda cerca del 15 % y la instancia cuenta como inactiva. Con 1 OCPU y 6 GB, la misma carga queda alrededor del 25–30 %. Es una estimación: medilo con `free -m` después de arrancar, y si queda cerca del 20 % bajá a 4 GB. No conviene inflar la CPU o la red con un proceso de relleno: va contra el espíritu de la política y Oracle ya cambió estos umbrales antes. Si la recuperan, se recrea la VM y se corre `arranque.sh` de nuevo; la IP pública cambia y hay que actualizar el DNS.
 
-**Paridad x86 vs ARM: no medida.** Las 562/562 decisiones iguales se midieron en x86 con AVX2, y comparaban ONNX fp32 contra torch. Acá va torch en aarch64, que usa otros kernels de CPU, y nada garantiza que los embeddings salgan bit a bit iguales a los de x86. Con 103 de 562 decisiones a menos de 0,01 del umbral (hallazgo 69 de MuadDib), una diferencia numérica chica puede cambiar decisiones de Nivel 1. Antes de publicar el link hay que correr en la VM el mismo corpus que en x86 y comparar decisión por decisión. El script de esa comparación no está en este PR.
+**Paridad x86 vs ARM: no medida.** Las 562/562 decisiones iguales se midieron en x86 con AVX2, y comparaban ONNX fp32 contra torch. Acá va torch en aarch64, que usa otros kernels de CPU, y nada garantiza que los embeddings salgan bit a bit iguales a los de x86. Con 103 de 562 decisiones a menos de 0,01 del umbral (hallazgo 69 de MuadDib), una diferencia numérica chica puede cambiar decisiones de Nivel 1. Antes de publicar el link hay que correr en la VM el mismo corpus que en x86 y comparar decisión por decisión, con los pasos de abajo.
+
+### Cómo medir la paridad
+
+El script es `paridad_entre_maquinas.py`, del repo privado de MuadDib. No se copia a este repo.
+
+1. En la PC, desde la carpeta de MuadDib (clonada al lado de la de EcoPulse), con EcoPulse en el mismo commit que se publica:
+
+   ```bash
+   uv run python paridad_entre_maquinas.py generar --config ../EcoPulse/backend/app/muaddib_client --salida referencia.json
+   ```
+
+2. En la VM, después de `arranque.sh`, crear una carpeta fuera del clon y copiarle desde la PC solo el script y `referencia.json` (el repo de MuadDib no va a la VM):
+
+   ```bash
+   mkdir -p ~/paridad                                                          # en la VM
+   scp paridad_entre_maquinas.py referencia.json ubuntu@<IP de la VM>:paridad/  # en la PC
+   ```
+
+   Después, en la VM, desde la carpeta `EcoPulse`, sumar los 4 YAML y correr la comparación con la imagen ya construida:
+
+   ```bash
+   cp backend/app/muaddib_client/{config,rules_nivel0,entities,canonical}.yaml ~/paridad/
+   chmod -R a+rX ~/paridad   # el contenedor corre como uid 1000, no como tu usuario
+   sudo docker run --rm --network none -v "$HOME/paridad:/paridad:ro" ecopulse-demo:actual \
+     python /paridad/paridad_entre_maquinas.py comparar --config /paridad --referencia /paridad/referencia.json
+   echo "salida: $?"
+   ```
+
+   El comando reemplaza el `CMD` de la imagen, así que no levanta uvicorn ni toca el servicio. `intent_router` y el modelo salen de la imagen (`HF_HUB_OFFLINE=1` ya viene puesto), por eso puede correr sin red.
+
+| Salida | Significado |
+|---|---|
+| 0 | Paridad: todas las decisiones iguales. |
+| 1 | Alguna decisión cambia; el script imprime cuáles. |
+| 2 | Sin veredicto: no coinciden la config, el código de `intent_router` o la revisión del modelo. |
+
+Leer siempre lo que imprime, no solo el número: un traceback (por ejemplo, el modelo no cargó) sale con 1 sin ninguna línea `DISTINTA`, y un argumento mal escrito sale con 2. En los dos casos no hubo comparación.
+
+La versión de torch no forma parte de la salida 2. El script imprime la de cada lado: la imagen fija 2.15.0 y la referencia usa la que tenga el entorno de MuadDib. Si difieren, una decisión distinta puede deberse a la versión y no a la arquitectura.
+
+`referencia.json` contiene los mensajes del corpus privado de MuadDib: no se commitea, y al terminar se borra la carpeta de la VM.
 
 **Modelo offline con revisión fijada.** El Dockerfile de HF descargaba el modelo sin `revision`, así que guardaba lo que apuntara `main`, mientras `load_model()` pide `MODEL_REVISION` con `HF_HUB_OFFLINE=1`. Funcionaba mientras `main` coincidiera con el SHA fijado. Este Dockerfile descarga `MODEL_REVISION`.
 
