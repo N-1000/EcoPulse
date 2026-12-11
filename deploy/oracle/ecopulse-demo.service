@@ -1,0 +1,28 @@
+# Servicio de systemd del backend de la demo. Lo instala arranque.sh en
+# /etc/systemd/system/. Corre la imagen construida en la VM.
+[Unit]
+Description=EcoPulse demo (backend FastAPI + MuadDib, sin Nivel 2)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+Restart=on-failure
+RestartSec=5
+ExecStartPre=-/usr/bin/docker rm -f ecopulse-demo
+# --network host: uvicorn escucha en 127.0.0.1:8000 del host y el peer que ve
+# es Caddy (127.0.0.1). Con una red bridge el peer sería la IP del gateway del
+# bridge y forwarded-allow-ips=127.0.0.1 dejaría de cuadrar.
+ExecStart=/usr/bin/docker run --rm --name ecopulse-demo \
+  --network host \
+  --read-only --tmpfs /tmp:rw,noexec,nosuid,size=64m \
+  --cap-drop ALL --security-opt no-new-privileges \
+  --memory 3g --pids-limit 256 \
+  --env-file /etc/ecopulse-demo/app.env \
+  -e ANTHROPIC_API_KEY= \
+  ecopulse-demo:actual
+ExecStop=/usr/bin/docker stop -t 15 ecopulse-demo
+
+[Install]
+WantedBy=multi-user.target

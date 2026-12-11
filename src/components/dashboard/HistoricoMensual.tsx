@@ -27,53 +27,6 @@ const getIcaColor = (ica: number | null): { barGradId: string; textColor: string
   return { barGradId: 'barGradRed', textColor: '#DC2626', label: 'Dañina', solidColor: '#DC2626' };
 };
 
-const MONTH_LABELS = [
-  { month: 'Enero',      shortMonth: 'Ene', monthIdx: 0  },
-  { month: 'Febrero',    shortMonth: 'Feb', monthIdx: 1  },
-  { month: 'Marzo',      shortMonth: 'Mar', monthIdx: 2  },
-  { month: 'Abril',      shortMonth: 'Abr', monthIdx: 3  },
-  { month: 'Mayo',       shortMonth: 'May', monthIdx: 4  },
-  { month: 'Junio',      shortMonth: 'Jun', monthIdx: 5  },
-  { month: 'Julio',      shortMonth: 'Jul', monthIdx: 6  },
-  { month: 'Agosto',     shortMonth: 'Ago', monthIdx: 7  },
-  { month: 'Septiembre', shortMonth: 'Sep', monthIdx: 8  },
-  { month: 'Octubre',    shortMonth: 'Oct', monthIdx: 9  },
-  { month: 'Noviembre',  shortMonth: 'Nov', monthIdx: 10 },
-  { month: 'Diciembre',  shortMonth: 'Dic', monthIdx: 11 },
-];
-
-// Valores de referencia ClickHouse (65.4M+ datos)
-const CALIBRATED_YEARS: Record<'2026' | '2025', { ica: number | null; pm25?: number; readings: number }[]> = {
-  '2026': [
-    { ica: 43, pm25: 10.3, readings: 976886 },
-    { ica: 26, pm25: 6.2,  readings: 854234 },
-    { ica: 29, pm25: 6.9,  readings: 1188959 },
-    { ica: 23, pm25: 5.6,  readings: 924600 },
-    { ica: 26, pm25: 6.3,  readings: 1067593 },
-    { ica: 28, pm25: 6.6,  readings: 961273 },
-    { ica: 26, pm25: 6.2,  readings: 1061705 },
-    { ica: 20, pm25: 4.8,  readings: 986468 },
-    { ica: 21, pm25: 5.0,  readings: 118289 }, // mes en curso
-    { ica: null, pm25: undefined, readings: 0 },
-    { ica: null, pm25: undefined, readings: 0 },
-    { ica: null, pm25: undefined, readings: 0 },
-  ],
-  '2025': [
-    { ica: 40, pm25: 9.7,  readings: 1033357 },
-    { ica: 44, pm25: 10.6, readings: 1131142 },
-    { ica: 40, pm25: 9.5,  readings: 1412019 },
-    { ica: 34, pm25: 8.1,  readings: 1289923 },
-    { ica: 36, pm25: 8.6,  readings: 1386828 },
-    { ica: 32, pm25: 7.7,  readings: 1432279 },
-    { ica: 32, pm25: 7.6,  readings: 1446341 },
-    { ica: 32, pm25: 7.8,  readings: 1408526 },
-    { ica: 41, pm25: 9.9,  readings: 1336689 },
-    { ica: 36, pm25: 8.6,  readings: 407930 },
-    { ica: 45, pm25: 10.7, readings: 1132763 },
-    { ica: 48, pm25: 11.5, readings: 1102425 },
-  ],
-};
-
 const HistoricoMensual = () => {
   const [year, setYear] = useState<'2026' | '2025'>('2026');
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
@@ -85,9 +38,7 @@ const HistoricoMensual = () => {
   useEffect(() => {
     let active = true;
     fetchMonthlyHistorical(year).then(res => {
-      if (active && res && res.length > 0) {
-        setDataByYear(prev => ({ ...prev, [year]: res }));
-      }
+      if (active) setDataByYear(prev => ({ ...prev, [year]: res }));
     });
     return () => { active = false; };
   }, [year]);
@@ -95,27 +46,11 @@ const HistoricoMensual = () => {
   const currentMonthIdx = new Date().getMonth();
 
   const data: MonthRecord[] = useMemo(() => {
-    const fetchedForYear = dataByYear[year];
-    if (fetchedForYear && fetchedForYear.length > 0) {
-      return fetchedForYear.map(d => {
-        const isCurrent = year === '2026' && d.monthIdx === currentMonthIdx;
-        return {
-          ...d,
-          ica: isCurrent && currentRealIca > 0 ? currentRealIca : d.ica,
-          isCurrentMonth: isCurrent,
-        };
-      });
-    }
-
-    const fallbackList = CALIBRATED_YEARS[year];
-    return MONTH_LABELS.map((m, idx) => {
-      const fb = fallbackList[idx];
-      const isCurrent = year === '2026' && idx === currentMonthIdx;
+    return (dataByYear[year] ?? []).map(d => {
+      const isCurrent = year === '2026' && d.monthIdx === currentMonthIdx;
       return {
-        ...m,
-        ica: isCurrent && currentRealIca > 0 ? currentRealIca : fb.ica,
-        pm25: fb.pm25,
-        readings: fb.readings,
+        ...d,
+        ica: isCurrent ? currentRealIca ?? d.ica : d.ica,
         isCurrentMonth: isCurrent,
       };
     });
@@ -132,11 +67,10 @@ const HistoricoMensual = () => {
   }, [measuredMonths]);
 
   const avgColorInfo = getIcaColor(avg);
-  // Mientras no llegó la primera respuesta real para el año seleccionado,
-  // `data` cae al fallback CALIBRATED_YEARS — datos de referencia, no en
-  // vivo. Mostrarlos sin distinguirlos del dato real es lo mismo que ya
-  // se corrigió en PronosticoCard: se muestra un skeleton en su lugar.
+  // Mientras no llega la respuesta del año seleccionado se muestra un skeleton;
+  // si llega vacía (o falla), el estado "Sin datos". Nunca cifras de referencia.
   const isInitialLoading = !dataByYear[year];
+  const isEmpty = !isInitialLoading && measuredMonths.length === 0;
   const maxVal = 100;
   const svgW = 600;
   const svgH = 210;
@@ -188,7 +122,7 @@ const HistoricoMensual = () => {
         </div>
 
         {/* ── KPIs Grandes de Resumen Anual ── */}
-        {isInitialLoading ? (
+        {isEmpty ? null : isInitialLoading ? (
           <div className="grid grid-cols-3 gap-3 p-3.5 bg-[#FAF7F2] rounded-2xl border border-[#E8E0D0] mb-5 animate-pulse">
             {[0, 1, 2].map(i => <div key={i} className="h-9 bg-[#E8E0D0] rounded-lg" />)}
           </div>
@@ -225,7 +159,14 @@ const HistoricoMensual = () => {
         )}
       </div>
 
-      {isInitialLoading ? (
+      {isEmpty ? (
+        <div className="flex-1 min-h-[210px] rounded-2xl bg-[#FAF7F2] border border-[#E8E0D0] flex flex-col items-center justify-center text-center px-6">
+          <span className="text-sm font-extrabold text-[#6B6B67]">Sin datos</span>
+          <span className="text-[11px] text-[#8C8C86] font-medium mt-1">
+            No hay datos mensuales disponibles para {year}.
+          </span>
+        </div>
+      ) : isInitialLoading ? (
         <div className="w-full h-[210px] my-2 rounded-2xl bg-[#FAF7F2] border border-[#E8E0D0] animate-pulse" />
       ) : (
         <>

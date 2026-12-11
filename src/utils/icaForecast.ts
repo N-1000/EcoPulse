@@ -27,15 +27,13 @@ export const projectIca = (baseIca: number, factors: IcaForecastFactors, dayOffs
   else if (factors.rainProbMax < 20 && factors.uvIndexMax > 8) icaFactor += 0.15;
   if (factors.windSpeedMax > 13) icaFactor -= 0.10;
 
-  return Math.max(12, Math.round(baseIca * (icaFactor + dayOffset * 0.04)));
+  return Math.round(baseIca * (icaFactor + dayOffset * 0.04));
 };
 
 /**
  * Proyecta las mediciones de un nodo con la misma fórmula que projectIca,
  * aplicada como factor multiplicativo (ICA y PM2.5 se escalan igual, así
- * siguen siendo coherentes entre sí). No usa projectIca directamente sobre
- * el ICA del nodo porque esa función fija un mínimo de 12 pensado para los
- * días siguientes: inflaría artificialmente los nodos con aire muy limpio.
+ * siguen siendo coherentes entre sí).
  *
  * Los nodos sin ICA (sensores CO₂) y las variables que no dependen del
  * material particulado (CO₂, temperatura, humedad) se dejan intactos.

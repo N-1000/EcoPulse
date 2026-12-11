@@ -3,6 +3,7 @@
 // Ventana del asistente "EcoPulse AI" (EarthAvatar).
 // - Encabezado con avatar de pulso + nombre EcoPulse AI.
 // - Preguntas sugeridas al iniciar la conversación.
+// - "Prueba esto": recorrido por la cascada (solo en la demo con traza).
 // - Píldoras de planes rápidos y entrada de texto.
 //
 // INTEGRACIÓN FUTURA: las respuestas se generan localmente desde
@@ -10,9 +11,9 @@
 // lógica de `respondTo()` por una llamada a POST /api/chat.
 // ===================================================
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Circle, MessageCircleQuestion, SendHorizontal, X } from 'lucide-react';
+import { Check, Circle, MessageCircleQuestion, SendHorizontal, X } from 'lucide-react';
 import EarthAvatar from '../common/EarthAvatar';
-import type { Message, PageId, SuggestedOption, SuggestedQuestion, UIAction } from '../../types';
+import type { DecisionTrace, Message, PageId, SuggestedOption, SuggestedQuestion, UIAction } from '../../types';
 
 export interface QuickOption {
   label: string;
@@ -26,8 +27,21 @@ const SUGGESTED_QUESTIONS: SuggestedQuestion[] = [
   { id: 'sq1', text: '¿Cuál es el nodo con mayor contaminación ahora mismo?' },
   { id: 'sq2', text: '¿Cuál será la calidad del aire mañana?' },
   { id: 'sq3', text: '¿Qué ruta es más saludable para salir a correr?' },
-  { id: 'sq4', text: '¿Qué comunas tienen el aire más limpio en Cali?' },
+  { id: 'sq4', text: '¿Qué zonas verdes hay en Cali?' },
 ];
+
+// Recorrido de la demo pública: una frase por cada salida de la cascada. Cada
+// etiqueta promete un nivel; test_frases_fijas_demo.py lo fija con el modelo.
+const PRUEBA_ESTO: { frase: string; etiqueta: string }[] = [
+  { frase: 'buenos días', etiqueta: 'Nivel 0 · coincide exacto con una regla' },
+  { frase: 'quiero ver el mapa', etiqueta: 'Nivel 1 · la reconoce por su significado' },
+  { frase: '¿en dónde está lloviendo?', etiqueta: 'Pasa a Nivel 2 (IA generativa), apagado en la demo' },
+];
+
+// El bloque solo tiene sentido si cada respuesta trae la traza. El backend no
+// lo anuncia antes de la primera respuesta, así que se decide en el build
+// (pages.yml); tiene que ir a la par de EXPONER_TRAZA_MUADDIB en la VM.
+const MOSTRAR_PRUEBA_ESTO = import.meta.env.VITE_MOSTRAR_TRAZA === 'true';
 
 // El `query` es la phrase EXACTA que rules_nivel0.yaml espera para cada
 // intención (match de cláusula completa, no substring -- ver MuadDib).
@@ -68,6 +82,44 @@ const TypingIndicator = ({ visible }: { visible: boolean }) => {
   );
 };
 
+// Traza de MuadDib (solo si el backend la expone: demo pública). Muestra
+// qué nivel de la cascada resolvió cada cláusula, sin LLM de por medio.
+const NIVEL_LABEL: Record<number, string> = {
+  0: 'Nivel 0 · reglas',
+  1: 'Nivel 1 · embeddings',
+  2: 'Nivel 2 · escalaría al LLM',
+};
+
+const TraceBadges = ({ trace }: { trace: DecisionTrace[] }) => (
+  <div className="flex flex-col gap-1 mt-1.5 ml-1">
+    {trace.map((d, i) => {
+      const escalada = d.nivel === 2;
+      const motivos = d.motivos_escalada.filter(m => m !== 'api_key_ausente');
+      const detalle = escalada
+        ? [
+            'LLM desactivado en esta demo',
+            d.candidato_descartado ? `candidato: ${d.candidato_descartado}` : null,
+            motivos.length > 0 ? motivos.join(', ') : null,
+          ]
+        : [d.intencion, `conf. ${d.confianza.toFixed(2)}`];
+      return (
+        <div
+          key={`${i}-${d.clausula}`}
+          title={d.clausula ? `Cláusula: "${d.clausula}"` : undefined}
+          className={`text-[10px] font-mono leading-snug px-2 py-1 rounded-md border w-fit max-w-full break-words ${
+            escalada
+              ? 'bg-[#D05A3F]/5 border-[#D05A3F]/30 text-[#A3412B]'
+              : 'bg-[#2D6A4F]/5 border-[#2D6A4F]/25 text-[#2D6A4F]'
+          }`}
+        >
+          <span className="font-semibold">MuadDib · {NIVEL_LABEL[d.nivel] ?? `Nivel ${d.nivel}`}</span>
+          {detalle.filter(Boolean).map(t => ` · ${t}`).join('')}
+        </div>
+      );
+    })}
+  </div>
+);
+
 const MessageBubble = ({
   message,
   onOptionClick,
@@ -85,6 +137,7 @@ const MessageBubble = ({
           <div className="bg-white/95 backdrop-blur-sm border border-gray-100 rounded-2xl rounded-bl-sm px-4 py-3 text-sm text-gray-700 leading-relaxed shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
             {message.text}
           </div>
+          {message.trace && message.trace.length > 0 && <TraceBadges trace={message.trace} />}
           <span className="text-[10px] text-gray-400 mt-1 ml-1">
             {formatTime(message.timestamp)}
           </span>
@@ -126,6 +179,37 @@ const MessageBubble = ({
   );
 };
 
+const PruebaEsto = ({
+  enviadas,
+  onProbar,
+}: {
+  enviadas: Set<string>;
+  onProbar: (frase: string) => void;
+}) => (
+  <div className="animate-fade-in rounded-2xl border border-[#2D6A4F]/25 bg-[#2D6A4F]/5 p-3">
+    <p className="text-[12px] font-bold text-[#2D6A4F]">Prueba esto</p>
+    <p className="text-[11px] text-gray-600 leading-snug mt-0.5 mb-2">
+      El asistente intenta entenderte primero con lo más barato. Toca una frase y mira,
+      debajo de la respuesta, qué nivel la resolvió.
+    </p>
+    <div className="space-y-1.5">
+      {PRUEBA_ESTO.map(({ frase, etiqueta }) => (
+        <button
+          key={frase}
+          onClick={() => onProbar(frase)}
+          className="w-full text-left px-3 py-1.5 rounded-xl bg-white border border-gray-200 hover:border-tangara hover:shadow-sm transition-all"
+        >
+          <span className="flex items-center justify-between gap-2 text-xs font-semibold text-gray-800">
+            «{frase}»
+            {enviadas.has(frase) && <Check size={13} className="flex-shrink-0 text-[#2D6A4F]" aria-label="Ya probada" />}
+          </span>
+          <span className="block text-[10px] text-gray-500 leading-snug">{etiqueta}</span>
+        </button>
+      ))}
+    </div>
+  </div>
+);
+
 // --------------------------------------------------
 // Componente principal
 // --------------------------------------------------
@@ -153,7 +237,15 @@ const EcopulseChat = ({ onClose, currentPage = 'inicio', onAction, onNavigate }:
   // Las sugerencias se muestran solo al inicio de la conversación.
   const showSuggestions = messages.length <= 1;
 
+  // "Prueba esto" sigue después de la primera respuesta, para poder tocar las
+  // tres seguidas; se retira cuando ya se probaron todas.
+  const enviadas = new Set(messages.filter(m => m.sender === 'user').map(m => m.text));
+  const showPruebaEsto = MOSTRAR_PRUEBA_ESTO && PRUEBA_ESTO.some(p => !enviadas.has(p.frase));
+
   useEffect(() => {
+    // Al abrir la demo no se baja al final: en un móvil dejaría "Prueba esto"
+    // fuera de la vista.
+    if (MOSTRAR_PRUEBA_ESTO && messages.length <= 1) return;
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isTyping]);
 
@@ -191,6 +283,7 @@ const EcopulseChat = ({ onClose, currentPage = 'inicio', onAction, onNavigate }:
         timestamp: new Date(),
         aiActions: res.aiActions,
         suggestedOptions,
+        trace: res.trace,
       };
 
       setMessages(prev => [...prev, aiMsg]);
@@ -281,6 +374,10 @@ const EcopulseChat = ({ onClose, currentPage = 'inicio', onAction, onNavigate }:
         {messages.map(msg => (
           <MessageBubble key={msg.id} message={msg} onOptionClick={sendUserMessage} />
         ))}
+
+        {showPruebaEsto && !isTyping && (
+          <PruebaEsto enviadas={enviadas} onProbar={sendUserMessage} />
+        )}
 
         {/* Preguntas sugeridas (solo al inicio) */}
         {showSuggestions && !isTyping && (

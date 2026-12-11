@@ -32,10 +32,10 @@ interface HomePageProps {
 const HomePage = ({ onOpenChat }: HomePageProps) => {
   const { metrics } = useAirQuality();
   const ica = metrics.icaGeneral;
-  const isGood = ica <= 50;
-  const isModerate = ica > 50 && ica <= 100;
+  const isGood = ica != null && ica <= 50;
+  const isModerate = ica != null && ica > 50 && ica <= 100;
 
-  const lifestyleCards = [
+  const adviceCards = [
     {
       icon: Activity,
       title: 'Deporte y Ciclismo',
@@ -63,6 +63,18 @@ const HomePage = ({ onOpenChat }: HomePageProps) => {
         : 'Ventila en horarios de menor flujo vehicular.',
       badgeColor: 'bg-emerald-100 text-emerald-800',
     },
+  ];
+
+  // Sin ICA no hay recomendación: ni "óptimas" ni "reducir", solo que faltan datos.
+  const lifestyleCards = [
+    ...(ica == null
+      ? adviceCards.map(card => ({
+          ...card,
+          status: 'Sin datos',
+          detail: 'No hay lecturas en vivo del aire para recomendar.',
+          badgeColor: 'bg-gray-100 text-gray-600',
+        }))
+      : adviceCards),
     {
       icon: TreePine,
       title: 'Pulmones Verdes',

@@ -6,7 +6,6 @@
 # CERO multiplicadores ficticios. Zona horaria America/Bogota (Cali).
 # ===================================================
 from typing import List, Dict, Any, Optional
-from datetime import datetime, timedelta
 import logging
 import time
 from app.db.clickhouse import query_rows, ping
@@ -33,9 +32,9 @@ def get_monthly_historical_clickhouse(year: str = "2026") -> List[Dict[str, Any]
     settings = get_settings()
     if not ping():
         logger.warning(
-            "get_monthly_historical_clickhouse(year=%s): fallback sintético — ping a ClickHouse falló", year
+            "get_monthly_historical_clickhouse(year=%s): sin datos — ping a ClickHouse falló", year
         )
-        return _fallback_monthly_historical(year)
+        return []
 
     query = f"""
         SELECT
@@ -54,16 +53,15 @@ def get_monthly_historical_clickhouse(year: str = "2026") -> List[Dict[str, Any]
             _CACHE_MONTHLY[year] = (now_ts, formatted)
             return formatted
         logger.warning(
-            "get_monthly_historical_clickhouse(year=%s): fallback sintético — la query no devolvió filas", year
+            "get_monthly_historical_clickhouse(year=%s): sin datos — la query no devolvió filas", year
         )
     except Exception as exc:
         logger.warning(
-            "get_monthly_historical_clickhouse(year=%s): fallback sintético — excepción en la query: %s", year, exc
+            "get_monthly_historical_clickhouse(year=%s): sin datos — excepción en la query: %s", year, exc
         )
 
-    fallback = _fallback_monthly_historical(year)
-    _CACHE_MONTHLY[year] = (now_ts, fallback)
-    return fallback
+    _CACHE_MONTHLY[year] = (now_ts, [])
+    return []
 
 
 def get_24h_trends_clickhouse(metric: str = "24h") -> Dict[str, Any]:
@@ -81,9 +79,9 @@ def get_24h_trends_clickhouse(metric: str = "24h") -> Dict[str, Any]:
     settings = get_settings()
     if not ping():
         logger.warning(
-            "get_24h_trends_clickhouse(metric=%s): fallback sintético — ping a ClickHouse falló", metric_clean
+            "get_24h_trends_clickhouse(metric=%s): sin datos — ping a ClickHouse falló", metric_clean
         )
-        return _fallback_24h_trends(metric_clean)
+        return _sin_datos_24h_trends(metric_clean)
 
     # Consulta cronológica exacta convertida a la zona horaria de Cali (UTC-5)
     query = f"""
@@ -104,17 +102,17 @@ def get_24h_trends_clickhouse(metric: str = "24h") -> Dict[str, Any]:
             _CACHE_TRENDS[metric_clean] = (now_ts, result)
             return result
         logger.warning(
-            "get_24h_trends_clickhouse(metric=%s): fallback sintético — solo %d filas (mínimo 6)",
+            "get_24h_trends_clickhouse(metric=%s): sin datos — solo %d filas (mínimo 6)",
             metric_clean, len(rows),
         )
     except Exception as exc:
         logger.warning(
-            "get_24h_trends_clickhouse(metric=%s): fallback sintético — excepción en la query: %s", metric_clean, exc
+            "get_24h_trends_clickhouse(metric=%s): sin datos — excepción en la query: %s", metric_clean, exc
         )
 
-    fallback = _fallback_24h_trends(metric_clean)
-    _CACHE_TRENDS[metric_clean] = (now_ts, fallback)
-    return fallback
+    vacio = _sin_datos_24h_trends(metric_clean)
+    _CACHE_TRENDS[metric_clean] = (now_ts, vacio)
+    return vacio
 
 
 # ── FORMATEO DE MESES (12 MESES COMPLETOS) ─────────
@@ -215,91 +213,23 @@ def _format_chronological_trend_rows(rows: List[Dict[str, Any]], metric: str) ->
     }
 
 
-# ── FALLBACKS EXACTOS Y DINÁMICOS CON HORA ACTUAL DE CALI ──
-def _fallback_monthly_historical(year: str) -> List[Dict[str, Any]]:
-    if year == "2026":
-        return [
-            {"month": "Enero",      "shortMonth": "Ene", "monthIdx": 0,  "ica": 43, "pm25": 10.3, "readings": 976886,  "isCurrentMonth": False},
-            {"month": "Febrero",    "shortMonth": "Feb", "monthIdx": 1,  "ica": 26, "pm25": 6.2,  "readings": 854234,  "isCurrentMonth": False},
-            {"month": "Marzo",      "shortMonth": "Mar", "monthIdx": 2,  "ica": 29, "pm25": 6.9,  "readings": 1188959, "isCurrentMonth": False},
-            {"month": "Abril",      "shortMonth": "Abr", "monthIdx": 3,  "ica": 23, "pm25": 5.6,  "readings": 924600,  "isCurrentMonth": False},
-            {"month": "Mayo",       "shortMonth": "May", "monthIdx": 4,  "ica": 26, "pm25": 6.3,  "readings": 1067593, "isCurrentMonth": False},
-            {"month": "Junio",      "shortMonth": "Jun", "monthIdx": 5,  "ica": 28, "pm25": 6.6,  "readings": 961273,  "isCurrentMonth": False},
-            {"month": "Julio",      "shortMonth": "Jul", "monthIdx": 6,  "ica": 26, "pm25": 6.2,  "readings": 1061705, "isCurrentMonth": False},
-            {"month": "Agosto",     "shortMonth": "Ago", "monthIdx": 7,  "ica": 20, "pm25": 4.8,  "readings": 986468,  "isCurrentMonth": False},
-            {"month": "Septiembre", "shortMonth": "Sep", "monthIdx": 8,  "ica": 21, "pm25": 5.0,  "readings": 118289,  "isCurrentMonth": True},
-            {"month": "Octubre",    "shortMonth": "Oct", "monthIdx": 9,  "ica": None, "pm25": None, "readings": 0, "isCurrentMonth": False},
-            {"month": "Noviembre",  "shortMonth": "Nov", "monthIdx": 10, "ica": None, "pm25": None, "readings": 0, "isCurrentMonth": False},
-            {"month": "Diciembre",  "shortMonth": "Dic", "monthIdx": 11, "ica": None, "pm25": None, "readings": 0, "isCurrentMonth": False},
-        ]
-    return [
-        {"month": "Enero",      "shortMonth": "Ene", "monthIdx": 0,  "ica": 40, "pm25": 9.7,  "readings": 1033357, "isCurrentMonth": False},
-        {"month": "Febrero",    "shortMonth": "Feb", "monthIdx": 1,  "ica": 44, "pm25": 10.6, "readings": 1131142, "isCurrentMonth": False},
-        {"month": "Marzo",      "shortMonth": "Mar", "monthIdx": 2,  "ica": 40, "pm25": 9.5,  "readings": 1412019, "isCurrentMonth": False},
-        {"month": "Abril",      "shortMonth": "Abr", "monthIdx": 3,  "ica": 34, "pm25": 8.1,  "readings": 1289923, "isCurrentMonth": False},
-        {"month": "Mayo",       "shortMonth": "May", "monthIdx": 4,  "ica": 36, "pm25": 8.6,  "readings": 1386828, "isCurrentMonth": False},
-        {"month": "Junio",      "shortMonth": "Jun", "monthIdx": 5,  "ica": 32, "pm25": 7.7,  "readings": 1432279, "isCurrentMonth": False},
-        {"month": "Julio",      "shortMonth": "Jul", "monthIdx": 6,  "ica": 32, "pm25": 7.6,  "readings": 1446341, "isCurrentMonth": False},
-        {"month": "Agosto",     "shortMonth": "Ago", "monthIdx": 7,  "ica": 32, "pm25": 7.8,  "readings": 1408526, "isCurrentMonth": False},
-        {"month": "Septiembre", "shortMonth": "Sep", "monthIdx": 8,  "ica": 41, "pm25": 9.9,  "readings": 1336689, "isCurrentMonth": False},
-        {"month": "Octubre",    "shortMonth": "Oct", "monthIdx": 9,  "ica": 36, "pm25": 8.6,  "readings": 407930,  "isCurrentMonth": False},
-        {"month": "Noviembre",  "shortMonth": "Nov", "monthIdx": 10, "ica": 45, "pm25": 10.7, "readings": 1132763, "isCurrentMonth": False},
-        {"month": "Diciembre",  "shortMonth": "Dic", "monthIdx": 11, "ica": 48, "pm25": 11.5, "readings": 1102425, "isCurrentMonth": False},
-    ]
+# ── RESPUESTAS SIN DATOS ───────────────────────────
+# Sin datos reales se devuelve la misma forma, vacía: ninguna cifra que la
+# web o el chat puedan presentar como medición. El histórico mensual sin
+# datos es una lista vacía.
+_UNIDAD_TENDENCIA = {"24h": "ICA", "pm25": "µg/m³", "co2": "ppm"}
 
 
-def _fallback_24h_trends(metric: str) -> Dict[str, Any]:
-    # Hora actual estimada en Cali (UTC-5)
-    now_cali = datetime.utcnow() - timedelta(hours=5)
-    current_h = now_cali.hour
-    
-    # Genera 12 intervalos (cada 2h) que retroceden hasta hace 24 horas y terminan en "Ahora"
-    labels = []
-    for step in range(11, -1, -1):
-        if step == 0:
-            labels.append("Ahora")
-        else:
-            h = (current_h - (step * 2) + 48) % 24
-            h12 = 12 if h == 0 else (h - 12 if h > 12 else h)
-            ampm = "AM" if h < 12 else "PM"
-            labels.append(f"{h12}:00 {ampm}")
-
-    if metric == "pm25":
-        vals = [8.3, 8.7, 5.3, 6.2, 7.8, 7.1, 4.3, 3.0, 4.9, 7.5, 9.7, 4.8]
-        return {
-            "metric": "pm25",
-            "unit": "µg/m³",
-            "labels": labels,
-            "green": vals,
-            "blue": [15.0 for _ in vals],
-            "refValue": 15.0,
-            "refLabel": "Guía OMS (15 µg/m³)",
-            "max": 25.0
-        }
-    if metric == "co2":
-        vals = [287, 289, 307, 310, 326, 326, 334, 294, 283, 272, 273, 281]
-        return {
-            "metric": "co2",
-            "unit": "ppm",
-            "labels": labels,
-            "green": vals,
-            "blue": [420.0 for _ in vals],
-            "refValue": 420.0,
-            "refLabel": "Línea Base (420 ppm)",
-            "max": 450.0
-        }
-    
-    # 24h ICA
-    vals = [35, 36, 22, 26, 32, 30, 18, 12, 20, 31, 40, 20]
+def _sin_datos_24h_trends(metric: str) -> Dict[str, Any]:
     return {
-        "metric": "24h",
-        "unit": "ICA",
-        "labels": labels,
-        "green": vals,
-        "blue": [50.0 for _ in vals],
-        "refValue": 50.0,
-        "refLabel": "Límite Buena (ICA 50)",
-        "max": 50.0
+        "metric": metric,
+        "unit": _UNIDAD_TENDENCIA[metric],
+        "labels": [],
+        "green": [],
+        "blue": [],
+        "refValue": None,
+        "refLabel": None,
+        "max": None,
     }
 
 
@@ -327,8 +257,8 @@ def get_serie_por_sensor() -> Dict[str, Any]:
 
     settings = get_settings()
     if not ping():
-        logger.warning("get_serie_por_sensor: fallback sintético — ping a ClickHouse falló")
-        return _fallback_serie_por_sensor()
+        logger.warning("get_serie_por_sensor: sin datos — ping a ClickHouse falló")
+        return _sin_datos_serie_por_sensor()
 
     try:
         # Paso 1: identificar los top 12 sensores más activos en las últimas 24h
@@ -347,8 +277,8 @@ def get_serie_por_sensor() -> Dict[str, Any]:
         """
         top_rows = query_rows(query_top)
         if not top_rows:
-            logger.warning("get_serie_por_sensor: fallback sintético — sin sensores con >=10 lecturas en 24h")
-            return _fallback_serie_por_sensor()
+            logger.warning("get_serie_por_sensor: sin datos — sin sensores con >=10 lecturas en 24h")
+            return _sin_datos_serie_por_sensor()
 
         top_sensors = [r["sensor_id"] for r in top_rows]
         sensor_avg = {r["sensor_id"]: round(float(r["avg_pm25"]), 1) for r in top_rows}
@@ -418,39 +348,20 @@ def get_serie_por_sensor() -> Dict[str, Any]:
         return result
 
     except Exception as exc:
-        logger.warning("get_serie_por_sensor: fallback sintético — excepción: %s", exc)
-        fallback = _fallback_serie_por_sensor()
-        _CACHE_SENSOR_SERIE_DATA = (now_ts, fallback)
-        return fallback
+        logger.warning("get_serie_por_sensor: sin datos — excepción: %s", exc)
+        vacio = _sin_datos_serie_por_sensor()
+        _CACHE_SENSOR_SERIE_DATA = (now_ts, vacio)
+        return vacio
 
 
-def _fallback_serie_por_sensor() -> Dict[str, Any]:
-    """Fallback estático cuando ClickHouse no responde."""
-    now_cali = datetime.utcnow() - timedelta(hours=5)
-    labels = []
-    for i in range(48):
-        from datetime import timedelta as td
-        t = now_cali - td(minutes=30 * (47 - i))
-        h, m = t.hour, t.minute
-        h12 = 12 if h == 0 else (h - 12 if h > 12 else h)
-        ampm = "AM" if h < 12 else "PM"
-        labels.append(f"{h12}:{m:02d} {ampm}")
-
-    import math
-    avg_serie = [round(5.0 + 3.0 * math.sin(i * math.pi / 12), 2) for i in range(48)]
+def _sin_datos_serie_por_sensor() -> Dict[str, Any]:
     return {
-        "sensors": [
-            {
-                "id": "sensor_fallback",
-                "avg24h": 5.0,
-                "points": [{"t": labels[i], "v": avg_serie[i]} for i in range(48)]
-            }
-        ],
-        "labels": labels,
-        "average": avg_serie,
-        "refValue": 15.0,
-        "refLabel": "Guía OMS (15 µg/m³)",
-        "unit": "µg/m³"
+        "sensors": [],
+        "labels": [],
+        "average": [],
+        "refValue": None,
+        "refLabel": None,
+        "unit": "µg/m³",
     }
 
 
@@ -522,8 +433,8 @@ def get_hourly_pattern_clickhouse() -> List[Dict[str, Any]]:
 
 # Fallback offline: no es una curva inventada -- es el snapshot real medido
 # el 2026-09-20 (misma query de arriba, contra 65M+ lecturas), congelado
-# para cuando ClickHouse no responde. Se usa el mismo criterio que los
-# demás fallbacks de este archivo (_fallback_24h_trends, etc.).
+# para cuando ClickHouse no responde. Es el único respaldo con cifras de
+# este archivo: el resto de las consultas sin datos responden vacío.
 _FALLBACK_HOURLY_PATTERN: List[Dict[str, Any]] = [
     {"hour": h, "avgPm25": pm25, "avgIca": calcular_ica_valor(pm25)}
     for h, pm25 in enumerate([
