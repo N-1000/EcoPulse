@@ -7,7 +7,9 @@
 //   (feedback de diseño: EcoPulse existe para generar conversaciones reales
 //   contra MuadDib, un ícono mudo no invita a nadie a escribir).
 // - Abierto: colapsa a un círculo compacto (X) para no competir con el
-//   panel de chat ya visible.
+//   panel de chat ya visible. Por debajo de lg no cabe al lado del panel y
+//   tapaba "Enviar": ahí se oculta y se cierra con la X de la cabecera.
+// - Oculto = `invisible`, no solo opacity-0: así no recibe foco ni se anuncia.
 // - Se desliza suavemente al abrir el panel de chat.
 // ===================================================
 import { MessageCircle, X } from 'lucide-react';
@@ -24,8 +26,8 @@ const FloatingChatButton = ({ isOpen, onToggle, visible }: FloatingChatButtonPro
   <div
     className={`
       fixed bottom-6 z-[9999] transition-all duration-300 ease-in-out
-      ${isOpen ? 'right-6 lg:right-[385px]' : 'right-6'}
-      ${visible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-75 translate-y-3 pointer-events-none'}
+      ${isOpen ? 'right-6 lg:right-[385px] max-lg:invisible' : 'right-6'}
+      ${visible ? 'opacity-100 scale-100 translate-y-0' : 'invisible opacity-0 scale-75 translate-y-3 pointer-events-none'}
     `}
     aria-hidden={!visible}
   >
