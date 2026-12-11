@@ -48,7 +48,7 @@ entity_catalog:
     - value: mensual
       keywords:
         ["mensual", "historico mensual", "mes a mes", "ultimos meses", "este año",
-         "en lo que va del año", "del año", "anual"]
+         "en lo que va del año", "del año", "anual", "este mes", "ultimo mes"]
   region:
     - value: pance
       keywords: ["pance"]
