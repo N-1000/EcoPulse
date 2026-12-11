@@ -95,12 +95,14 @@ intents:
   # Declarada tambien en canonical.yaml (mismo action/efecto/sensitive).
   # Aca solo para la pregunta sugerida del chat (EcopulseChat.tsx), que
   # llega siempre igual y no debe depender del score de Nivel 1.
-  - name: consultar_ranking_nodos_ica
+  - name: consultar_parques_zonas_verdes
     efecto: consulta
     phrases:
-      - "que comunas tienen el aire mas limpio en cali"
+      # Sin "y"/"o": MuadDib escala a Nivel 2 una clausula con conector
+      # (conector_sin_division) aunque coincida exacto aca.
+      - "que zonas verdes hay en cali"
     entity: []
-    action: ["show_node_ranking"]
+    action: ["show_green_zones"]
     sensitive: false
 
   - name: consultar_pronostico
