@@ -1,8 +1,8 @@
 name: Demo en GitHub Pages
 
-# Publica el frontend apuntando al backend de demostración (Hugging Face
-# Space, MuadDib sin LLM). La URL del backend vive en la variable de repo
-# DEMO_API_URL (Settings -> Secrets and variables -> Actions -> Variables).
+# Publica el frontend apuntando al backend de demostración (VM de Oracle,
+# MuadDib sin LLM; ver deploy/oracle/). La URL del backend vive en la variable
+# de repo DEMO_API_URL (Settings -> Secrets and variables -> Actions -> Variables).
 on:
   push:
     branches: [main]
@@ -34,7 +34,7 @@ jobs:
           DEMO_API_URL: ${{ vars.DEMO_API_URL }}
         run: |
           if [ -z "$DEMO_API_URL" ]; then
-            echo "::error::Falta la variable de repo DEMO_API_URL (URL del Space, p. ej. https://<usuario>-ecopulse-muaddib.hf.space)"
+            echo "::error::Falta la variable de repo DEMO_API_URL (URL del backend, p. ej. https://demo.tu-dominio.com)"
             exit 1
           fi
 

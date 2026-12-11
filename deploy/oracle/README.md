@@ -1,6 +1,6 @@
 # Demo pública en Oracle Cloud (Ampere A1)
 
-Backend FastAPI de EcoPulse con MuadDib respondiendo solo con Nivel 0 y Nivel 1. Nivel 2 queda apagado porque la VM no tiene `ANTHROPIC_API_KEY`: toda escalada cae en `fallback_seguro` con el motivo `api_key_ausente`, sin costo. Reemplaza al Space de Hugging Face (`deploy/hf-space/`, retirado).
+Backend FastAPI de EcoPulse con MuadDib respondiendo solo con Nivel 0 y Nivel 1. Nivel 2 queda apagado porque la VM no tiene `ANTHROPIC_API_KEY`: toda escalada cae en `fallback_seguro` con el motivo `api_key_ausente`, sin costo. Reemplaza al Space de Hugging Face, retirado del repo.
 
 Los nombres de archivos, del servicio (`ecopulse-demo`) y de la imagen (`ecopulse-demo:actual`) son provisionales.
 
