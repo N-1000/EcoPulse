@@ -62,7 +62,7 @@ export interface Contaminant {
   id: string;
   name: string;           // e.g. "PM2.5"
   fullName: string;       // e.g. "Material Particulado 2.5µm"
-  value: number;
+  value: number | null;   // null = sin lecturas; 0 es una medición válida
   unit: string;           // e.g. "µg/m³"
   level: AirQualityLevel | null;
   description: string;    // Descripción legible para el usuario

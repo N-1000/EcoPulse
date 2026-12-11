@@ -61,11 +61,16 @@ export const badgeClass = (level: AirQualityLevel | string): string => {
 /** Color de un nodo o clúster sin dato (ica/level null): ni verde de "Buena" ni ningún nivel. */
 export const SIN_DATO_GRIS = '#9CA3AF';
 
+/**
+ * Nodo que solo mide CO₂: su ICA/PM2.5 no es una medición. El backend lo marca con
+ * sensorType 'co2'; los nodos de demo no traen sensorType y rellenan con ica = 0 y pm25 = 0.
+ */
+export const isCo2OnlyNode = ({ sensorType, measurements: { co2, ica, pm25 } }: TangaraNode): boolean =>
+  sensorType === 'co2' || ((co2 ?? 0) > 0 && (ica == null || (sensorType == null && !pm25)));
+
 /** Estandariza el cálculo de métricas visuales para clústeres de nodos en todos los mapas. */
 export const getClusterMetrics = (cluster: { nodes: TangaraNode[] }) => {
-  const isCo2Cluster = cluster.nodes.every(
-    n => n.sensorType === 'co2' || (n.measurements.ica == null && (n.measurements.co2 ?? 0) > 0)
-  );
+  const isCo2Cluster = cluster.nodes.every(isCo2OnlyNode);
 
   if (isCo2Cluster) {
     const co2Values = cluster.nodes.map(n => n.measurements.co2).filter((v): v is number => v != null && v > 0);
@@ -82,7 +87,8 @@ export const getClusterMetrics = (cluster: { nodes: TangaraNode[] }) => {
     };
   }
 
-  const icaValues = cluster.nodes.map(n => n.measurements.ica).filter((v): v is number => v != null && v > 0);
+  // 0 es un ICA medido; solo null/undefined (o un nodo que solo mide CO₂) es "sin dato".
+  const icaValues = cluster.nodes.filter(n => !isCo2OnlyNode(n)).map(n => n.measurements.ica).filter((v): v is number => v != null);
   if (!icaValues.length) {
     // Ningún nodo del clúster tiene ICA: se muestra "–" en gris, no "0" en verde (EP-011).
     return { isCo2: false, displayValue: '–', unit: 'ICA', level: null, color: SIN_DATO_GRIS };

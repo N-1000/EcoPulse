@@ -4,17 +4,17 @@
 // de los nodos de la red Tangara.
 // ===================================================
 import type { TangaraNode, AirQualityMetrics } from '../types';
-import { getIcaLevel } from './airQuality';
+import { getIcaLevel, isCo2OnlyNode } from './airQuality';
 
 export const EMPTY_METRICS: AirQualityMetrics = {
   icaGeneral: null,
   level: null,
   updatedAt: new Date(),
   contaminants: [
-    { id: 'pm25', name: 'PM₂.₅', fullName: 'Material Particulado 2.5µm', value: 0, unit: 'µg/m³', level: null, description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
-    { id: 'co2',  name: 'CO₂',   fullName: 'Dióxido de Carbono',          value: 0, unit: 'ppm',   level: 'buena', description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
-    { id: 'tmp',  name: 'Temp.', fullName: 'Temperatura Ambiental',        value: 0, unit: '°C',   level: 'buena', description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
-    { id: 'hum',  name: 'Hum.',  fullName: 'Humedad Relativa',             value: 0, unit: '%',    level: 'buena', description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
+    { id: 'pm25', name: 'PM₂.₅', fullName: 'Material Particulado 2.5µm', value: null, unit: 'µg/m³', level: null, description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
+    { id: 'co2',  name: 'CO₂',   fullName: 'Dióxido de Carbono',          value: null, unit: 'ppm',   level: 'buena', description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
+    { id: 'tmp',  name: 'Temp.', fullName: 'Temperatura Ambiental',        value: null, unit: '°C',   level: 'buena', description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
+    { id: 'hum',  name: 'Hum.',  fullName: 'Humedad Relativa',             value: null, unit: '%',    level: 'buena', description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
   ],
 };
 
@@ -33,9 +33,9 @@ export const isNodeInactive = (n: TangaraNode): boolean =>
 const positiveValues = (values: Array<number | null | undefined>): number[] =>
   values.filter((v): v is number => v != null && v > 0);
 
-/** Promedio con un decimal; 0 si no hay valores (la UI lo trata como "sin datos"). */
-const averageOf = (values: number[]): number =>
-  values.length ? parseFloat((values.reduce((a, v) => a + v, 0) / values.length).toFixed(1)) : 0;
+/** Promedio con un decimal; null si no hay valores ("sin datos"). */
+const averageOf = (values: number[]): number | null =>
+  values.length ? parseFloat((values.reduce((a, v) => a + v, 0) / values.length).toFixed(1)) : null;
 
 /**
  * Calcula las métricas agregadas globales (ICA promedio, PM2.5, CO2, Temp, Hum)
@@ -47,7 +47,8 @@ export const calculateNodeMetrics = (nodes: TangaraNode[]): AirQualityMetrics =>
 
   // El ICA no pasa por positiveValues: 0 es una medición válida, solo null/undefined es "sin dato".
   const icaValues = activeNodes.map(n => n.measurements.ica).filter((v): v is number => v != null);
-  const pm25Values = positiveValues(activeNodes.map(n => n.measurements.pm25));
+  // PM2.5 igual que el ICA: 0 µg/m³ medido cuenta.
+  const pm25Values = activeNodes.filter(n => !isCo2OnlyNode(n)).map(n => n.measurements.pm25).filter((v): v is number => v != null && v >= 0);
   const co2Values  = positiveValues(activeNodes.map(n => n.measurements.co2));
   const tempValues = positiveValues(activeNodes.map(n => n.measurements.temperature));
   const humValues  = positiveValues(activeNodes.map(n => n.measurements.humidity));
@@ -66,7 +67,7 @@ export const calculateNodeMetrics = (nodes: TangaraNode[]): AirQualityMetrics =>
     updatedAt: new Date(),
     contaminants: [
       { id: 'pm25', name: 'PM₂.₅', fullName: 'Material Particulado 2.5µm', value: avgPM25, unit: 'µg/m³', level, description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' as const },
-      { id: 'co2',  name: 'CO₂',   fullName: 'Dióxido de Carbono',          value: avgCO2,  unit: 'ppm',   level: 'buena' as const, description: avgCO2 > 0 ? 'Promedio en tiempo real' : 'Sin sensores CO₂ activos', source: avgCO2 > 0 ? 'Sensores TTGO' : 'Sin datos', trend: 'stable' as const },
+      { id: 'co2',  name: 'CO₂',   fullName: 'Dióxido de Carbono',          value: avgCO2,  unit: 'ppm',   level: 'buena' as const, description: avgCO2 != null ? 'Promedio en tiempo real' : 'Sin sensores CO₂ activos', source: avgCO2 != null ? 'Sensores TTGO' : 'Sin datos', trend: 'stable' as const },
       { id: 'tmp',  name: 'Temp.', fullName: 'Temperatura Ambiental',        value: avgTemp, unit: '°C',   level: 'buena' as const, description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' as const },
       { id: 'hum',  name: 'Hum.',  fullName: 'Humedad Relativa',             value: avgHum,  unit: '%',    level: 'buena' as const, description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' as const },
     ],
