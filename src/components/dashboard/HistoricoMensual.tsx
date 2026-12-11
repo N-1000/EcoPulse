@@ -50,7 +50,7 @@ const HistoricoMensual = () => {
       const isCurrent = year === '2026' && d.monthIdx === currentMonthIdx;
       return {
         ...d,
-        ica: isCurrent && currentRealIca > 0 ? currentRealIca : d.ica,
+        ica: isCurrent ? currentRealIca ?? d.ica : d.ica,
         isCurrentMonth: isCurrent,
       };
     });

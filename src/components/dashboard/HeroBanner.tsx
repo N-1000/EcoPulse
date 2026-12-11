@@ -4,7 +4,7 @@
 // completa de Cali, titulares, píldora ICA y botón de scroll.
 // ===================================================
 import { useAirQuality } from '../../hooks/useAirQuality';
-import { getIcaLevel } from '../../utils/airQuality';
+import { getIcaLevel, SIN_DATO_GRIS } from '../../utils/airQuality';
 import { ChevronDown, MessageCircle } from 'lucide-react';
 
 interface HeroBannerProps {
@@ -18,7 +18,9 @@ interface HeroBannerProps {
 
 const HeroBanner = ({ onExploreMap, onOpenChat }: HeroBannerProps) => {
   const { metrics } = useAirQuality();
-  const icaInfo = getIcaLevel(metrics.icaGeneral);
+  const ica = metrics.icaGeneral;
+  const icaInfo = ica == null ? null : getIcaLevel(ica);
+  const icaColor = icaInfo?.color ?? SIN_DATO_GRIS;
 
   const scrollToDatos = () => {
     document.getElementById('sec-datos')?.scrollIntoView({ behavior: 'smooth' });
@@ -85,11 +87,11 @@ const HeroBanner = ({ onExploreMap, onOpenChat }: HeroBannerProps) => {
 
             <div className="flex items-baseline gap-2.5">
               <span className="text-3xl sm:text-5xl font-black text-[#1A1A18] tracking-tight">
-                ICA {metrics.icaGeneral}
+                ICA {ica ?? '–'}
               </span>
               <span className="text-2xl text-[#9C9C92] font-light">·</span>
-              <span className="text-3xl sm:text-5xl font-black" style={{ color: icaInfo.color }}>
-                {icaInfo.label}
+              <span className="text-3xl sm:text-5xl font-black" style={{ color: icaColor }}>
+                {icaInfo?.label ?? 'Sin datos'}
               </span>
             </div>
 
@@ -102,11 +104,13 @@ const HeroBanner = ({ onExploreMap, onOpenChat }: HeroBannerProps) => {
             className="px-5 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest shadow-lg"
             style={{
               background: 'rgba(255,255,255,0.92)',
-              color: icaInfo.color,
+              color: icaColor,
               backdropFilter: 'blur(10px)',
             }}
           >
-            Calidad del aire {icaInfo.label.toLowerCase()} en Santiago de Cali
+            {icaInfo
+              ? `Calidad del aire ${icaInfo.label.toLowerCase()} en Santiago de Cali`
+              : 'Sin datos de calidad del aire en Santiago de Cali'}
           </div>
 
           {/* Entrada al chat desde el Hero -- ver comentario de onOpenChat arriba */}

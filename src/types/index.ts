@@ -64,15 +64,16 @@ export interface Contaminant {
   fullName: string;       // e.g. "Material Particulado 2.5µm"
   value: number;
   unit: string;           // e.g. "µg/m³"
-  level: AirQualityLevel;
+  level: AirQualityLevel | null;
   description: string;    // Descripción legible para el usuario
   source: string;         // Principal fuente de emisión
   trend: 'up' | 'down' | 'stable';
 }
 
 export interface AirQualityMetrics {
-  icaGeneral: number;
-  level: AirQualityLevel;
+  // null = ningún nodo aporta ICA ("sin datos"). 0 es un ICA medido, válido.
+  icaGeneral: number | null;
+  level: AirQualityLevel | null;
   updatedAt: Date;
   contaminants: Contaminant[];
 }
@@ -233,7 +234,7 @@ export interface TangaraNode {
   comuna: string;
   barrio: string;
   status: NodeStatus;
-  lastUpdate: string;     // ISO 8601
+  lastUpdate: string | null; // ISO 8601; null si nunca se vio una lectura real
   measurements: NodeMeasurements;
   sensorType?: 'pm25' | 'co2';  // tipo de sensor: pm25 (ESP32) o co2 (TTGO)
   /**

@@ -7,7 +7,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { Clock, Sun, Moon, Wind, Car, Sparkles, Activity, Baby, Home } from 'lucide-react';
 import { useNodes } from '../../hooks/useNodes';
 import { calculateNodeMetrics } from '../../utils/nodeMetrics';
-import { getIcaLevel } from '../../utils/airQuality';
+import { getIcaLevel, SIN_DATO_GRIS } from '../../utils/airQuality';
 import { fetchHourlyPattern, type HourlyPatternPoint } from '../../services/api';
 
 interface TimeSlot {
@@ -172,7 +172,7 @@ const DAILY_SLOTS: TimeSlot[] = [
 const HeatmapHoras = () => {
   const { nodes } = useNodes();
   const metrics = useMemo(() => calculateNodeMetrics(nodes), [nodes]);
-  const currentIca = metrics.icaGeneral || 35;
+  const currentIca = metrics.icaGeneral;
   const currentHour = new Date().getHours();
 
   // Promedio real de PM2.5/ICA por hora del día, calculado por el backend
@@ -206,7 +206,7 @@ const HeatmapHoras = () => {
   };
 
   const slotIca = getSlotIca(selectedSlot);
-  const slotLevel = getIcaLevel(slotIca);
+  const slotLevel = slotIca == null ? null : getIcaLevel(slotIca);
   const IconComponent = selectedSlot.icon;
   const livePm25 = metrics.contaminants.find(c => c.id === 'pm25')?.value;
 
@@ -242,7 +242,7 @@ const HeatmapHoras = () => {
           const isNow = slot.id === activeCurrentId;
           const SlotIcon = slot.icon;
           const estimatedIca = getSlotIca(slot);
-          const estLevel = getIcaLevel(estimatedIca);
+          const estLevel = estimatedIca == null ? null : getIcaLevel(estimatedIca);
 
           return (
             <button
@@ -283,9 +283,9 @@ const HeatmapHoras = () => {
                 </span>
                 <span
                   className="text-sm font-black"
-                  style={{ color: isSelected ? '#FFFFFF' : estLevel.color }}
+                  style={{ color: isSelected ? '#FFFFFF' : estLevel?.color ?? SIN_DATO_GRIS }}
                 >
-                  {estimatedIca} · {estLevel.label}
+                  {estLevel ? `${estimatedIca} · ${estLevel.label}` : 'Sin datos'}
                 </span>
               </div>
             </button>
@@ -326,8 +326,10 @@ const HeatmapHoras = () => {
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C8C86] block">
                 Nivel Previsto
               </span>
-              <span className="text-2xl font-black" style={{ color: slotLevel.color }}>
-                ICA {slotIca} <span className="text-base font-bold">({slotLevel.label})</span>
+              <span className="text-2xl font-black" style={{ color: slotLevel?.color ?? SIN_DATO_GRIS }}>
+                {slotLevel ? (
+                  <>ICA {slotIca} <span className="text-base font-bold">({slotLevel.label})</span></>
+                ) : 'Sin datos'}
               </span>
             </div>
             <div className="hidden sm:block border-l border-[#F2E8D5] pl-6">

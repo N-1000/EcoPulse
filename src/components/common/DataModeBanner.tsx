@@ -2,7 +2,7 @@
 // ECOPULSE 2026 - components/common/DataModeBanner.tsx
 // Barra fija que aparece SOLO cuando la red Tangara no reporta en vivo
 // (ClickHouse sin lecturas recientes). Permite alternar entre:
-//   · Real        → solo lo que hay en vivo: ningún nodo reporta, todo en cero.
+//   · Real        → solo lo que hay en vivo: ningún nodo reporta, no hay mediciones.
 //   · Pronóstico  → proyección estimada a partir de la última lectura real de
 //                   cada nodo antes del corte, ajustada con el clima de hoy.
 // Con datos en vivo no se renderiza nada.
@@ -34,7 +34,7 @@ const DataModeBanner = () => {
   const esPronostico = mode === 'pronostico';
   const sinClima = esPronostico && forecastStatus === 'error';
 
-  let nota = 'Solo datos en vivo: ningún nodo está reportando, por eso todo aparece en cero. Usa Pronóstico para ver una estimación.';
+  let nota = 'Solo datos en vivo: ningún nodo está reportando, por eso no hay mediciones. Usa Pronóstico para ver una estimación.';
   if (esPronostico && forecastStatus === 'loading') nota = 'Cargando el clima de hoy…';
   else if (sinClima) nota = 'No se pudo obtener el clima: se muestra la última lectura antes del corte, sin ajustar. No es una medición.';
   else if (esPronostico) nota = 'Estimación: última lectura real antes del corte, ajustada con lluvia, viento y UV de hoy (Open-Meteo). No es una medición.';

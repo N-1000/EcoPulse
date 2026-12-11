@@ -33,7 +33,7 @@ interface UseDataModeResult {
   setMode: (mode: DataMode) => void;
   /** true si hay nodos pero ninguno está activo (la ingesta a ClickHouse se cortó). */
   sinDatosEnVivo: boolean;
-  /** Última lectura real de toda la red, o null si no hay nodos. */
+  /** Última lectura real de toda la red, o null si ningún nodo trae una. */
   ultimaLectura: Date | null;
   forecastStatus: ForecastStatus;
 }
@@ -65,7 +65,10 @@ const _notify = () => _listeners.forEach(fn => fn());
 const _recompute = () => {
   _sinDatosEnVivo = _rawNodes.length > 0 && !_rawNodes.some(n => !n.status || n.status === 'activo');
 
-  const tiempos = _rawNodes.map(n => new Date(n.lastUpdate).getTime()).filter(t => !isNaN(t));
+  // lastUpdate null se descarta antes de new Date(): new Date(null) es 1970, no "sin fecha".
+  const tiempos = _rawNodes
+    .flatMap(n => (n.lastUpdate ? [new Date(n.lastUpdate).getTime()] : []))
+    .filter(t => !isNaN(t));
   _ultimaLectura = tiempos.length ? new Date(Math.max(...tiempos)) : null;
 
   // Factores del clima; si Open-Meteo falló, factores neutros (la proyección

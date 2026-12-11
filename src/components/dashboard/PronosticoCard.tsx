@@ -21,6 +21,7 @@ import {
 import { useAirQuality } from '../../hooks/useAirQuality';
 import { useCurrentWeather } from '../../hooks/useCurrentWeather';
 import { projectIca } from '../../utils/icaForecast';
+import { SIN_DATO_GRIS } from '../../utils/airQuality';
 import { mapWmoToWeather, degreesToCompass, type WeatherType } from '../../utils/weatherCode';
 
 const DAYS_OF_WEEK = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
@@ -40,7 +41,7 @@ interface DayForecastData {
   uvIndex: number;
   windSpeed: number;
   humidityMax: number;
-  icaEstimated: number;
+  icaEstimated: number | null; // null = sin ICA en vivo desde el cual proyectar
   icaLabel: string;
   icaColor: string;
   hourly: Array<{
@@ -102,7 +103,7 @@ const PronosticoCard = () => {
     const daily = apiData?.daily;
     const hourly = apiData?.hourly;
 
-    const currentIcaBase = metrics.icaGeneral > 0 ? metrics.icaGeneral : 22;
+    const currentIcaBase = metrics.icaGeneral;
 
     return [0, 1, 2, 3, 4].map(offset => {
       const d = new Date(today);
@@ -135,9 +136,11 @@ const PronosticoCard = () => {
 
       const wInfo = mapWmoToWeather(wCode);
 
-      const projectedIca = projectIca(currentIcaBase, { rainProbMax: rainProb, windSpeedMax: wind, uvIndexMax: uv }, offset);
-      const icaLabel = projectedIca <= 50 ? 'Buena' : projectedIca <= 100 ? 'Moderada' : 'Dañina (Sensible)';
-      const icaColor = projectedIca <= 50 ? '#2D6A4F' : projectedIca <= 100 ? '#D97706' : '#EA580C';
+      const projectedIca = currentIcaBase == null
+        ? null
+        : projectIca(currentIcaBase, { rainProbMax: rainProb, windSpeedMax: wind, uvIndexMax: uv }, offset);
+      const icaLabel = projectedIca == null ? 'Sin datos' : projectedIca <= 50 ? 'Buena' : projectedIca <= 100 ? 'Moderada' : 'Dañina (Sensible)';
+      const icaColor = projectedIca == null ? SIN_DATO_GRIS : projectedIca <= 50 ? '#2D6A4F' : projectedIca <= 100 ? '#D97706' : '#EA580C';
 
       // Desglose de 6 horas representativas del día
       const dayStartHour = offset * 24;
@@ -301,7 +304,7 @@ const PronosticoCard = () => {
                   color: d.icaColor,
                 }}
               >
-                ICA ~{d.icaEstimated} · {d.icaLabel}
+                {d.icaEstimated == null ? 'ICA sin datos' : `ICA ~${d.icaEstimated} · ${d.icaLabel}`}
               </div>
             </div>
           );
@@ -334,7 +337,7 @@ const PronosticoCard = () => {
             <div className="text-right">
               <span className="text-[10px] uppercase font-bold text-[#8C8C86] block">Proyección ICA</span>
               <span className="text-base font-black" style={{ color: activeDay.icaColor }}>
-                ICA {activeDay.icaEstimated} · {activeDay.icaLabel}
+                {activeDay.icaEstimated == null ? 'Sin datos' : `ICA ${activeDay.icaEstimated} · ${activeDay.icaLabel}`}
               </span>
             </div>
           </div>
