@@ -244,6 +244,9 @@ intents:
       - "por donde voy para respirar aire mas limpio"
       - "traza una ruta con menos contaminacion"
       - "que camino tiene mejor aire para ir a trotar"
+      - "recomiendame un recorrido para salir a trotar"
+      - "cual recorrido me aconsejas para hacer running"
+      - "necesito que me traces un recorrido"
 
   - name: navegar_mapa
     efecto: consulta
@@ -255,15 +258,9 @@ intents:
       - "llevame al mapa"
       - "quiero ir al mapa interactivo"
 
-  - name: navegar_inicio
-    efecto: consulta
-    action: ["navigate"]
-    sensitive: false
-    phrases:
-      - "llevame a la pagina principal"
-      - "regresa a la pantalla de inicio"
-      - "quiero volver al principio"
-      - "ir al home"
+  # navegar_inicio NO va aca (decision del dueño, 2026-12-11): en Nivel 1 no
+  # separaba "vuelve al inicio" de "empecemos de nuevo". Queda solo en
+  # rules_nivel0.yaml.
 
   # --- Reconocida-sin-capacidad: el router la reconoce, action: [] ---
   # EcoPulse escribe el texto de respuesta a partir del intent_name.

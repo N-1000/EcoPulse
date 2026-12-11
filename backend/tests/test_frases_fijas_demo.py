@@ -73,6 +73,27 @@ def test_saludo_resuelve_en_nivel0(config, saludo):
     assert (decision.nivel, decision.intencion) == (0, "saludo_cortesia"), decision.motivos_escalada
 
 
+# Nivel 1 no sabe decir "esto no es un pedido": un ejemplo de navegación sin
+# el destino atrae texto vago y termina moviendo a la persona de página sin
+# que lo pida.
+def test_cada_ejemplo_de_navegar_mapa_nombra_el_mapa(config):
+    [declarada] = [i for i in config["canonical_intents"] if i["name"] == "navegar_mapa"]
+    sin_destino = [f for f in declarada["phrases"] if not re.search(r"\bmapa\b", f)]
+    assert sin_destino == []
+
+
+# navegar_inicio queda solo en Nivel 0: en Nivel 1 no separaba "vuelve al
+# inicio" de "empecemos de nuevo" (ver canonical.yaml).
+def test_navegar_inicio_no_esta_en_nivel1(config):
+    assert "navegar_inicio" not in [i["name"] for i in config["canonical_intents"]]
+
+
+@pytest.mark.parametrize("mensaje", ["inicio", "home", "principal"])
+def test_navegar_inicio_resuelve_en_nivel0(config, mensaje):
+    decision = _unica_decision(mensaje, config)
+    assert (decision.nivel, decision.intencion) == (0, "navegar_inicio"), decision.motivos_escalada
+
+
 def test_frase_de_nivel0_con_enie_coincide_con_lo_que_escribe_la_persona(config):
     # normalize() protege la ñ: una frase escrita "manana" en el YAML nunca
     # coincide con "mañana". Esto pasaba con "calidad del aire manana".
