@@ -57,8 +57,10 @@
 # chat (EcopulseChat.tsx) y los saludos "buenas"/"buenos dias"/"buenas
 # noches"/"buen dia" entran como frase exacta, para que no dependan del
 # score de Nivel 1 (lo vigila backend/tests/test_frases_fijas_demo.py).
-# Las frases se escriben con ñ: normalize() la protege, asi que la frase
-# "calidad del aire manana" nunca coincidia con "calidad del aire mañana".
+# normalize() quita tildes pero protege la ñ: "manana" y "mañana" son
+# textos distintos para Nivel 0. Cada frase que lleva esa palabra se
+# declara dos veces, con ñ y sin ñ (esta ultima es comun al escribir
+# desde el celular).
 
 client: ecopulse
 
@@ -105,7 +107,9 @@ intents:
     efecto: consulta
     phrases:
       - "calidad del aire mañana"
+      - "calidad del aire manana"
       - "cual sera la calidad del aire mañana"
+      - "cual sera la calidad del aire manana"
       - "pronostico"
       - "prediccion"
     entity: []

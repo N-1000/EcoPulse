@@ -78,3 +78,19 @@ def test_frase_de_nivel0_con_enie_coincide_con_lo_que_escribe_la_persona(config)
     # coincide con "mañana". Esto pasaba con "calidad del aire manana".
     decision = _unica_decision("calidad del aire mañana", config)
     assert (decision.nivel, decision.intencion) == (0, "consultar_pronostico"), decision.motivos_escalada
+
+
+# Sin ñ es como se escribe a menudo desde el celular. normalize() distingue
+# "manana" de "mañana", así que cada frase necesita las dos grafías.
+@pytest.mark.parametrize(
+    "mensaje",
+    [
+        "calidad del aire mañana",
+        "calidad del aire manana",
+        "¿Cuál será la calidad del aire mañana?",
+        "cual sera la calidad del aire manana",
+    ],
+)
+def test_pronostico_resuelve_en_nivel0_con_y_sin_enie(config, mensaje):
+    decision = _unica_decision(mensaje, config)
+    assert (decision.nivel, decision.intencion) == (0, "consultar_pronostico"), decision.motivos_escalada
