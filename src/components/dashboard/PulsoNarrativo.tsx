@@ -7,14 +7,14 @@ import { useMemo } from 'react';
 import { useNodes } from '../../hooks/useNodes';
 import { calculateNodeMetrics, isNodeReporting } from '../../utils/nodeMetrics';
 import { useCurrentWeather } from '../../hooks/useCurrentWeather';
-import { getIcaLevel } from '../../utils/airQuality';
+import { getIcaLevel, SIN_DATO_GRIS } from '../../utils/airQuality';
 
-function getCause(ica: number, hour: number): string {
+function getCause(ica: number | null, hour: number): string {
   if (hour >= 6  && hour <= 9)  return 'el pico de tráfico matutino';
   if (hour >= 17 && hour <= 20) return 'el pico vehicular de la tarde y noche (retorno laboral)';
   if (hour >= 21 || hour <= 5)  return 'la dispersión nocturna y brisa del Pacífico';
-  if (ica <= 35)                 return 'los vientos de los Farallones';
-  if (ica >= 80)                 return 'acumulación de partículas sin viento';
+  if (ica != null && ica <= 35)  return 'los vientos de los Farallones';
+  if (ica != null && ica >= 80)  return 'acumulación de partículas sin viento';
   return 'condiciones atmosféricas mixtas';
 }
 
@@ -38,14 +38,14 @@ const PulsoNarrativo = () => {
   const temp  = weather.temperature ?? 0;
   // Humedad de Open-Meteo, mismo motivo que la temperatura.
   const hum   = weather.humidity ?? 0;
-  const level = getIcaLevel(ica);
+  const level = ica == null ? null : getIcaLevel(ica);
   const hour  = new Date().getHours();
   const cause = getCause(ica, hour);
   const trend = getTrend(hour);
   const count = nodes.filter(isNodeReporting).length || nodes.length;
 
   // Mientras carga — placeholder tipográfico, no skeleton de caja
-  if (isLoading && ica === 0) {
+  if (isLoading && ica == null) {
     return (
       <div className="w-full py-2">
         <div className="h-1 w-12 bg-[#2D6A4F] mb-8 rounded-full" />
@@ -82,9 +82,15 @@ const PulsoNarrativo = () => {
           <span className="text-[#8C8C86] font-normal">{count} sensores. </span>
         )}
         <span>ICA </span>
-        <span style={{ color: level.color }}>{ica > 0 ? ica : '—'}</span>
-        <span className="text-[#8C8C86] font-normal"> — </span>
-        <span style={{ color: level.color }}>{level.label}.</span>
+        {level ? (
+          <>
+            <span style={{ color: level.color }}>{ica}</span>
+            <span className="text-[#8C8C86] font-normal"> — </span>
+            <span style={{ color: level.color }}>{level.label}.</span>
+          </>
+        ) : (
+          <span style={{ color: SIN_DATO_GRIS }}>sin datos.</span>
+        )}
       </p>
 
       {/* Línea 2: Tendencia (mismo margen izquierdo, tamaño menor) */}

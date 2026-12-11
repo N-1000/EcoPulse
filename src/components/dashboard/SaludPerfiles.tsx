@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import { Baby, User, UserCheck } from 'lucide-react';
 import { useNodes } from '../../hooks/useNodes';
 import { calculateNodeMetrics } from '../../utils/nodeMetrics';
-import { getIcaLevel } from '../../utils/airQuality';
+import { getIcaLevel, SIN_DATO_GRIS } from '../../utils/airQuality';
 import type { AirQualityLevel } from '../../types';
 
 interface GroupRisk {
@@ -164,11 +164,20 @@ const PROFILES: Profile[] = [
   },
 ];
 
+/** Sin ICA no se evalúa el riesgo: no se recomienda nada como si el aire fuera bueno. */
+const SIN_DATOS_RISK: GroupRisk = {
+  status: 'Sin datos',
+  badgeBg: 'bg-gray-100',
+  badgeText: 'text-gray-600',
+  rec: 'No hay lecturas en vivo del aire: no podemos decir si es seguro salir.',
+};
+
 const SaludPerfiles = () => {
   const { nodes } = useNodes();
   const metrics = useMemo(() => calculateNodeMetrics(nodes), [nodes]);
-  const ica = metrics.icaGeneral || 35;
-  const levelInfo = getIcaLevel(ica);
+  const ica = metrics.icaGeneral;
+  const levelInfo = ica == null ? null : getIcaLevel(ica);
+  const levelColor = levelInfo?.color ?? SIN_DATO_GRIS;
 
   // Mismo criterio que HeatmapHoras: 22:00-04:59 es horario de descanso para
   // la mayoría. El ICA "Buena"/"Moderada" a esa hora sigue siendo un aire
@@ -178,7 +187,7 @@ const SaludPerfiles = () => {
   // para un adulto mayor (salir de noche no compensa interrumpir el sueño).
   const currentHour = new Date().getHours();
   const isRestHours = currentHour >= 22 || currentHour < 5;
-  const recommendsOutdoor = levelInfo.level === 'buena' || levelInfo.level === 'moderada';
+  const recommendsOutdoor = levelInfo?.level === 'buena' || levelInfo?.level === 'moderada';
   const REST_HOURS_NOTES: Record<string, string> = {
     ninos: ' A esta hora, lo más sano para un niño es dormir bien: la calidad del sueño importa más que la actividad al aire libre, sin importar qué tan buena esté el aire.',
     adultos: ' A esta hora la mayoría está descansando — esto vale sobre todo para quien ya esté despierto (turno nocturno, madrugador).',
@@ -205,8 +214,8 @@ const SaludPerfiles = () => {
 
         <div className="flex items-center gap-2 bg-white px-4 py-2 rounded-2xl border border-[#DDD5C4] shadow-2xs">
           <span className="text-xs text-[#8C8C86] font-medium">Aire actual:</span>
-          <span className="text-sm font-black" style={{ color: levelInfo.color }}>
-            ICA {ica} · {levelInfo.label}
+          <span className="text-sm font-black" style={{ color: levelColor }}>
+            {levelInfo ? `ICA ${ica} · ${levelInfo.label}` : 'Sin datos'}
           </span>
         </div>
       </div>
@@ -214,7 +223,7 @@ const SaludPerfiles = () => {
       {/* Tiras de Perfiles */}
       <div className="space-y-3">
         {PROFILES.map(profile => {
-          const currentRisk = profile.risks[levelInfo.level as AirQualityLevel] || profile.risks['buena'];
+          const currentRisk = levelInfo ? profile.risks[levelInfo.level] : SIN_DATOS_RISK;
           const Icon = profile.Icon;
           const restHoursNote = isRestHours && recommendsOutdoor ? REST_HOURS_NOTES[profile.id] : '';
 
@@ -227,7 +236,7 @@ const SaludPerfiles = () => {
                 {/* Franja lateral con el color del ICA real */}
                 <div
                   className="w-2 flex-shrink-0"
-                  style={{ backgroundColor: levelInfo.color }}
+                  style={{ backgroundColor: levelColor }}
                 />
 
                 <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 sm:p-5 flex-1">
@@ -249,7 +258,7 @@ const SaludPerfiles = () => {
                   {/* Estado de Riesgo en este momento */}
                   <div className="flex-shrink-0 sm:w-36">
                     <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black ${currentRisk.badgeBg} ${currentRisk.badgeText}`}>
-                      <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: levelInfo.color }} />
+                      <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: levelColor }} />
                       {currentRisk.status}
                     </span>
                   </div>

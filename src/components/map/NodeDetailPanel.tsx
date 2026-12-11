@@ -156,6 +156,7 @@ export const NodeDetailPanel = ({ cluster, onClose, onStartHealthyRoute }: NodeD
   const levelLabel = node.measurements.level == null ? 'Sin dato' : (levelLabels[node.measurements.level] ?? node.measurements.level);
 
   const lastUpdate = (() => {
+    if (!node.lastUpdate) return 'Sin datos';
     try {
       const d = new Date(node.lastUpdate);
       if (isNaN(d.getTime())) return 'Sin datos';

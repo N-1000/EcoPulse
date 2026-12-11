@@ -7,11 +7,11 @@ import type { TangaraNode, AirQualityMetrics } from '../types';
 import { getIcaLevel } from './airQuality';
 
 export const EMPTY_METRICS: AirQualityMetrics = {
-  icaGeneral: 0,
-  level: 'buena',
+  icaGeneral: null,
+  level: null,
   updatedAt: new Date(),
   contaminants: [
-    { id: 'pm25', name: 'PM₂.₅', fullName: 'Material Particulado 2.5µm', value: 0, unit: 'µg/m³', level: 'buena', description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
+    { id: 'pm25', name: 'PM₂.₅', fullName: 'Material Particulado 2.5µm', value: 0, unit: 'µg/m³', level: null, description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
     { id: 'co2',  name: 'CO₂',   fullName: 'Dióxido de Carbono',          value: 0, unit: 'ppm',   level: 'buena', description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
     { id: 'tmp',  name: 'Temp.', fullName: 'Temperatura Ambiental',        value: 0, unit: '°C',   level: 'buena', description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
     { id: 'hum',  name: 'Hum.',  fullName: 'Humedad Relativa',             value: 0, unit: '%',    level: 'buena', description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' },
@@ -45,26 +45,27 @@ export const calculateNodeMetrics = (nodes: TangaraNode[]): AirQualityMetrics =>
   const activeNodes = nodes.filter(isNodeReporting);
   if (activeNodes.length === 0) return { ...EMPTY_METRICS, updatedAt: new Date() };
 
-  const icaValues = positiveValues(activeNodes.map(n => n.measurements.ica));
+  // El ICA no pasa por positiveValues: 0 es una medición válida, solo null/undefined es "sin dato".
+  const icaValues = activeNodes.map(n => n.measurements.ica).filter((v): v is number => v != null);
   const pm25Values = positiveValues(activeNodes.map(n => n.measurements.pm25));
   const co2Values  = positiveValues(activeNodes.map(n => n.measurements.co2));
   const tempValues = positiveValues(activeNodes.map(n => n.measurements.temperature));
   const humValues  = positiveValues(activeNodes.map(n => n.measurements.humidity));
 
-  const avgICA  = icaValues.length ? Math.round(icaValues.reduce((a, v) => a + v, 0) / icaValues.length) : 0;
+  const avgICA  = icaValues.length ? Math.round(icaValues.reduce((a, v) => a + v, 0) / icaValues.length) : null;
   const avgPM25 = averageOf(pm25Values);
   const avgCO2  = averageOf(co2Values);
   const avgTemp = averageOf(tempValues);
   const avgHum  = averageOf(humValues);
 
-  const icaLevelInfo = getIcaLevel(avgICA);
+  const level = avgICA == null ? null : getIcaLevel(avgICA).level;
 
   return {
     icaGeneral: avgICA,
-    level: icaLevelInfo.level,
+    level,
     updatedAt: new Date(),
     contaminants: [
-      { id: 'pm25', name: 'PM₂.₅', fullName: 'Material Particulado 2.5µm', value: avgPM25, unit: 'µg/m³', level: icaLevelInfo.level, description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' as const },
+      { id: 'pm25', name: 'PM₂.₅', fullName: 'Material Particulado 2.5µm', value: avgPM25, unit: 'µg/m³', level, description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' as const },
       { id: 'co2',  name: 'CO₂',   fullName: 'Dióxido de Carbono',          value: avgCO2,  unit: 'ppm',   level: 'buena' as const, description: avgCO2 > 0 ? 'Promedio en tiempo real' : 'Sin sensores CO₂ activos', source: avgCO2 > 0 ? 'Sensores TTGO' : 'Sin datos', trend: 'stable' as const },
       { id: 'tmp',  name: 'Temp.', fullName: 'Temperatura Ambiental',        value: avgTemp, unit: '°C',   level: 'buena' as const, description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' as const },
       { id: 'hum',  name: 'Hum.',  fullName: 'Humedad Relativa',             value: avgHum,  unit: '%',    level: 'buena' as const, description: 'Promedio en tiempo real', source: 'Sensores activos', trend: 'stable' as const },
