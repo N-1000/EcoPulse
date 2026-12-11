@@ -24,7 +24,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from app.core.config import get_settings
 from app.core.limiter import limiter
-from app.models.chat import ChatRequest, ChatResponse, UIAction
+from app.models.chat import ChatRequest, ChatResponse, DecisionTrace, UIAction
 from app.muaddib_client.tools import Herramienta
 from app.services.clickhouse_nodes import obtener_nodos_actuales
 from app.utils.ica import nivel_label_desde_ica
@@ -336,4 +336,19 @@ async def process_chat(request: Request, chat_request: ChatRequest) -> ChatRespo
                 },
             )
         )
-    return ChatResponse(reply=reply, ai_actions=acciones)
+    traza: list[DecisionTrace] = []
+    if get_settings().exponer_traza_muaddib:
+        traza = [_traza(d) for d in resultado.decisiones]
+    return ChatResponse(reply=reply, ai_actions=acciones, trace=traza)
+
+
+def _traza(decision: Decision) -> DecisionTrace:
+    """Lo mínimo para ver cómo decidió MuadDib -- nunca tokens, modelo ni respuesta del LLM."""
+    return DecisionTrace(
+        nivel=decision.nivel,
+        intencion=decision.intencion,
+        confianza=round(decision.confianza, 3),
+        clausula=decision.clausula,
+        motivos_escalada=list(decision.motivos_escalada),
+        candidato_descartado=decision.candidato_descartado,
+    )
