@@ -26,7 +26,8 @@ WORKDIR /home/app/backend
 
 # torch CPU antes que nada. El índice cpu de PyTorch tiene ruedas aarch64;
 # si lo resolviera sentence-transformers desde PyPI en x86 bajaría la de CUDA.
-RUN pip install --no-cache-dir --user torch --index-url https://download.pytorch.org/whl/cpu
+# Versión fija: la paridad de decisiones (README) depende de la versión de torch.
+RUN pip install --no-cache-dir --user torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 
 COPY --chown=app backend/requirements.txt .
 RUN --mount=type=secret,id=GITHUB_TOKEN,mode=0444,required=true \

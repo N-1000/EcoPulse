@@ -1,5 +1,6 @@
 # Caddy en la VM, fuera de Docker (paquete oficial, servicio caddy.service).
-# DOMINIO llega por /etc/default/caddy (lo escribe arranque.sh). Con un nombre
+# DOMINIO llega como variable de entorno de caddy.service: arranque.sh la escribe
+# en el drop-in /etc/systemd/system/caddy.service.d/ecopulse.conf. Con un nombre
 # de dominio Caddy saca y renueva el certificado solo (puertos 80 y 443 abiertos).
 # UPSTREAM existe solo para que el test lo apunte a otro puerto.
 {$DOMINIO} {
