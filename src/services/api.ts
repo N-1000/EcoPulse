@@ -4,7 +4,7 @@
 //
 // Endpoints del backend:
 //   GET  /api/nodes                          -> TangaraNode[]
-//   GET  /api/v1/air-quality/trends-24h      -> WeeklyTrend
+//   GET  /api/v1/air-quality/trends-24h      -> TrendData
 //   GET  /api/v1/air-quality/monthly-historical -> MonthRecord[]
 //   GET  /api/v1/air-quality/hourly-pattern     -> HourlyPatternPoint[]
 //   GET  /api/routing/green-zones            -> park[]
@@ -14,7 +14,6 @@
 import type {
   AirQualityMetrics,
   TangaraNode,
-  WeeklyTrend,
   UIAction,
 } from '../types';
 import { calculateNodeMetrics, EMPTY_METRICS } from '../utils/nodeMetrics';
@@ -47,19 +46,23 @@ export const fetchCurrentAirQuality = (): Promise<AirQualityMetrics> =>
     .catch(() => ({ ...EMPTY_METRICS, updatedAt: new Date() }));
 
 // --------------------------------------------------
-// Tendencia 24h / por métrica (vacío si backend no disponible)
+// Tendencia 24h / por métrica
+// Sin datos reales el backend responde con listas vacías y null; null aquí = no hubo respuesta.
 // --------------------------------------------------
-export const fetchWeeklyTrend = (): Promise<WeeklyTrend> =>
-  fetch(`${API_BASE_URL}/api/v1/air-quality/trends-24h?metric=24h`)
-    .then(r => { if (!r.ok) throw new Error(); return r.json() as Promise<WeeklyTrend>; })
-    .catch(() => {
-      console.warn('[EcoPulse] Backend no disponible — tendencia 24h vacía.');
-      return { points: [], average: 0, min: 0, max: 0 } as WeeklyTrend;
-    });
+export interface TrendData {
+  metric: string;
+  unit: string;
+  labels: string[];
+  green: number[];
+  blue: number[];
+  refValue: number | null;
+  refLabel: string | null;
+  max: number | null;
+}
 
-export const fetch24hTrends = (metric = '24h'): Promise<any> =>
+export const fetch24hTrends = (metric = '24h'): Promise<TrendData | null> =>
   fetch(`${API_BASE_URL}/api/v1/air-quality/trends-24h?metric=${metric}`)
-    .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+    .then(r => { if (!r.ok) throw new Error(); return r.json() as Promise<TrendData>; })
     .catch(() => {
       console.warn('[EcoPulse] Backend no disponible — sin tendencias 24h.');
       return null;
@@ -87,8 +90,8 @@ export interface SeriePorSensorData {
   sensors: SensorSerie[];
   labels: string[];
   average: number[];
-  refValue: number;
-  refLabel: string;
+  refValue: number | null;
+  refLabel: string | null;
   unit: string;
 }
 

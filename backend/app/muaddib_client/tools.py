@@ -116,13 +116,13 @@ def tendencia_calidad_aire(periodo: str = "24h") -> str:
         datos = get_monthly_historical_clickhouse()
         medidos = [d for d in datos if d.get("ica") is not None]
         if not medidos:
-            return "Todavía no hay datos mensuales medidos para este año."
+            return "No hay datos en vivo de la red Tangara disponibles, así que no puedo darte el promedio mensual de ICA de este año."
         prom = round(sum(d["ica"] for d in medidos) / len(medidos))
         return f"El promedio mensual de ICA este año es {prom}, con {len(medidos)} meses medidos."
     datos = get_24h_trends_clickhouse("24h")
     valores = datos.get("green", [])
     if not valores:
-        return "Todavía no hay datos suficientes de las últimas 24 horas."
+        return "No hay datos en vivo de la red Tangara disponibles, así que no puedo darte la tendencia de las últimas 24 horas."
     return f"El ICA de las últimas 24 horas fue de {min(valores)} a {max(valores)}; ahora mismo está en {valores[-1]}."
 
 
@@ -130,7 +130,7 @@ def serie_por_sensor() -> str:
     datos = get_serie_por_sensor()
     sensores = datos.get("sensors", [])
     if not sensores:
-        return "Todavía no hay suficientes lecturas por sensor en las últimas 24 horas."
+        return "No hay datos en vivo de la red Tangara disponibles, así que no puedo darte las series por sensor de las últimas 24 horas."
     return f"Hay serie de PM2.5 de las últimas 24 horas para {len(sensores)} sensores individuales."
 
 
