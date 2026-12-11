@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Circle, MessageCircleQuestion, SendHorizontal, X } from 'lucide-react';
 import EarthAvatar from '../common/EarthAvatar';
-import type { Message, PageId, SuggestedOption, SuggestedQuestion, UIAction } from '../../types';
+import type { DecisionTrace, Message, PageId, SuggestedOption, SuggestedQuestion, UIAction } from '../../types';
 
 export interface QuickOption {
   label: string;
@@ -68,6 +68,44 @@ const TypingIndicator = ({ visible }: { visible: boolean }) => {
   );
 };
 
+// Traza de MuadDib (solo si el backend la expone: demo pública). Muestra
+// qué nivel de la cascada resolvió cada cláusula, sin LLM de por medio.
+const NIVEL_LABEL: Record<number, string> = {
+  0: 'Nivel 0 · reglas',
+  1: 'Nivel 1 · embeddings',
+  2: 'Nivel 2 · escalaría al LLM',
+};
+
+const TraceBadges = ({ trace }: { trace: DecisionTrace[] }) => (
+  <div className="flex flex-col gap-1 mt-1.5 ml-1">
+    {trace.map((d, i) => {
+      const escalada = d.nivel === 2;
+      const motivos = d.motivos_escalada.filter(m => m !== 'api_key_ausente');
+      const detalle = escalada
+        ? [
+            'LLM desactivado en esta demo',
+            d.candidato_descartado ? `candidato: ${d.candidato_descartado}` : null,
+            motivos.length > 0 ? motivos.join(', ') : null,
+          ]
+        : [d.intencion, `conf. ${d.confianza.toFixed(2)}`];
+      return (
+        <div
+          key={`${i}-${d.clausula}`}
+          title={d.clausula ? `Cláusula: "${d.clausula}"` : undefined}
+          className={`text-[10px] font-mono leading-snug px-2 py-1 rounded-md border w-fit max-w-full break-words ${
+            escalada
+              ? 'bg-[#D05A3F]/5 border-[#D05A3F]/30 text-[#A3412B]'
+              : 'bg-[#2D6A4F]/5 border-[#2D6A4F]/25 text-[#2D6A4F]'
+          }`}
+        >
+          <span className="font-semibold">MuadDib · {NIVEL_LABEL[d.nivel] ?? `Nivel ${d.nivel}`}</span>
+          {detalle.filter(Boolean).map(t => ` · ${t}`).join('')}
+        </div>
+      );
+    })}
+  </div>
+);
+
 const MessageBubble = ({
   message,
   onOptionClick,
@@ -85,6 +123,7 @@ const MessageBubble = ({
           <div className="bg-white/95 backdrop-blur-sm border border-gray-100 rounded-2xl rounded-bl-sm px-4 py-3 text-sm text-gray-700 leading-relaxed shadow-[0_2px_10px_rgba(0,0,0,0.04)]">
             {message.text}
           </div>
+          {message.trace && message.trace.length > 0 && <TraceBadges trace={message.trace} />}
           <span className="text-[10px] text-gray-400 mt-1 ml-1">
             {formatTime(message.timestamp)}
           </span>
@@ -191,6 +230,7 @@ const EcopulseChat = ({ onClose, currentPage = 'inicio', onAction, onNavigate }:
         timestamp: new Date(),
         aiActions: res.aiActions,
         suggestedOptions,
+        trace: res.trace,
       };
 
       setMessages(prev => [...prev, aiMsg]);
