@@ -16,6 +16,7 @@ import {
   Cpu,
 } from 'lucide-react';
 import { fetchLiveNews } from '../../services/api';
+import { enlaceSeguro } from '../../utils/enlaceSeguro';
 import type { NewsItem } from '../../types';
 
 const CATEGORY_TABS = [
@@ -162,7 +163,7 @@ const NoticiasSection = () => {
               return (
                 <a
                   key={item.id}
-                  href={item.url}
+                  href={enlaceSeguro(item.url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={`
