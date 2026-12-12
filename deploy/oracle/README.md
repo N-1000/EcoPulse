@@ -116,7 +116,7 @@ El script es `paridad_entre_maquinas.py`, del repo privado de MuadDib. No se cop
 
 Leer siempre lo que imprime, no solo el número: un traceback (por ejemplo, el modelo no cargó) sale con 1 sin ninguna línea `DISTINTA`, y un argumento mal escrito sale con 2. En los dos casos no hubo comparación.
 
-Las versiones de las librerías no forman parte de la salida 2. La imagen fija con `constraints.txt` las de `backend/.venv` (torch 2.15.0, sentence-transformers 6.3.0, transformers 5.24.1, tokenizers 0.23.3, huggingface_hub 2.5.0, numpy 2.4.6), y por eso la referencia se genera con ese venv. El script solo imprime la de torch de cada lado; si el venv cambia de versiones, hay que actualizar `constraints.txt`. El CI no usa `constraints.txt`.
+Las versiones de las librerías no forman parte de la salida 2. La imagen fija con `constraints.txt` las de `backend/.venv` (torch 2.15.0, sentence-transformers 6.3.0, transformers 5.24.1, tokenizers 0.23.3, huggingface_hub 2.5.0, numpy 2.4.6, rapidfuzz 3.14.6), y por eso la referencia se genera con ese venv. El script solo imprime la de torch de cada lado; si el venv cambia de versiones, hay que actualizar `constraints.txt`. El CI no usa `constraints.txt`.
 
 `referencia.json` contiene los mensajes del corpus privado de MuadDib: no se commitea, y al terminar se borra la carpeta de la VM.
 

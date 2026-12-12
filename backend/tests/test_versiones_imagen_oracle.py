@@ -15,6 +15,8 @@ VERSIONES = {
     "tokenizers": "0.23.3",
     "huggingface_hub": "2.5.0",
     "numpy": "2.4.6",
+    # La usa intent_router/typo_fallback.py en el Nivel 0.
+    "rapidfuzz": "3.14.6",
 }
 
 
