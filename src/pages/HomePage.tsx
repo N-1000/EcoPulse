@@ -188,7 +188,7 @@ const HomePage = ({ onOpenChat }: HomePageProps) => {
                 </h2>
 
                 <p className="text-sm sm:text-base text-[#A8C5B0] leading-relaxed mb-8 max-w-xl">
-                  Nuestro algoritmo inteligente evalúa las lecturas de los sensores para calcular rutas peatonales y ciclistas con hasta un <strong className="text-white font-semibold">34% menos de exposición</strong> a contaminantes.
+                  Traza en el mapa una ruta a pie o en bicicleta y consulta su distancia, el tiempo estimado y las zonas verdes del trayecto. Cuando hay lecturas en vivo de los sensores, muestra también el ICA promedio del recorrido.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-4">
@@ -208,17 +208,10 @@ const HomePage = ({ onOpenChat }: HomePageProps) => {
 
             {/* Tarjetas de Beneficios */}
             <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
-              <ScrollReveal direction="left" delay={50}>
-                <div className="p-5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
-                  <div className="text-2xl font-bold text-white mb-1">22 Comunas</div>
-                  <div className="text-xs text-[#A8C5B0]">Malla de datos continua e integrada con la red pública.</div>
-                </div>
-              </ScrollReveal>
-
               <ScrollReveal direction="left" delay={150}>
                 <div className="p-5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
                   <div className="text-2xl font-bold text-emerald-400 mb-1">Red Tángara</div>
-                  <div className="text-xs text-[#A8C5B0]">Sensores ciudadanos de calidad del aire en Cali.</div>
+                  <div className="text-xs text-[#A8C5B0]">Sensores de la red Tángara en Cali.</div>
                 </div>
               </ScrollReveal>
 
