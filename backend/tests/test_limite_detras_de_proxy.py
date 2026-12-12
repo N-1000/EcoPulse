@@ -102,7 +102,7 @@ def uvicorn_del_deploy():
         stderr=subprocess.DEVNULL,
     )
     try:
-        _esperar(f"http://127.0.0.1:{puerto}/health/ready", proceso)
+        _esperar(f"http://127.0.0.1:{puerto}/health", proceso)
         yield puerto
     finally:
         _terminar(proceso)
@@ -158,7 +158,7 @@ def test_a_traves_de_caddy_el_xff_del_cliente_se_descarta(uvicorn_del_deploy):
         stderr=subprocess.DEVNULL,
     )
     try:
-        _esperar(f"http://127.0.0.1:{puerto_caddy}/health/ready", caddy, segundos=30)
+        _esperar(f"http://127.0.0.1:{puerto_caddy}/health", caddy, segundos=30)
         url = f"http://127.0.0.1:{puerto_caddy}/api/chat/"
         with _cliente_desde("127.0.0.4") as cliente:
             estados = _estados(cliente, url, [f"203.0.113.{i}" for i in range(1, LIMITE + 2)])
