@@ -20,9 +20,9 @@ const PulsoNarrativo = () => {
   const co2   = metrics.contaminants.find(c => c.id === 'co2')?.value ?? null;
   // Temperatura de Open-Meteo, no del promedio de sensores (autocalentamiento
   // del gabinete en la mayoría de los nodos, ver useCurrentWeather).
-  const temp  = weather.temperature ?? 0;
+  const temp  = weather.temperature;
   // Humedad de Open-Meteo, mismo motivo que la temperatura.
-  const hum   = weather.humidity ?? 0;
+  const hum   = weather.humidity;
   const level = ica == null ? null : getIcaLevel(ica);
   // Hay lecturas de aire que mostrar; sin red en vivo, solo pueden ser la estimación del modo Pronóstico.
   const hayLecturas = ica != null || pm25 != null || co2 != null;
@@ -84,18 +84,24 @@ const PulsoNarrativo = () => {
       {/* Tres métricas — solo números y etiquetas, sin ninguna caja */}
       <div className="flex flex-wrap gap-x-12 gap-y-6">
         {[
-          { label: 'PM₂.₅',      value: pm25 ?? '—',           unit: 'µg/m³' },
-          { label: 'Temperatura', value: temp > 0 ? temp : '—', unit: '°C'    },
-          { label: 'Humedad',     value: hum  > 0 ? hum  : '—', unit: '%'     },
+          { label: 'PM₂.₅',      value: pm25, unit: 'µg/m³' },
+          { label: 'Temperatura', value: temp, unit: '°C'    },
+          { label: 'Humedad',     value: hum,  unit: '%'     },
         ].map(m => (
           <div key={m.label} className="flex flex-col">
             <span className="text-[10px] font-black text-[#8C8C86] uppercase tracking-[0.2em] mb-1">
               {m.label}
             </span>
-            <span className="text-4xl sm:text-5xl font-black text-[#1A1A18] leading-none tabular-nums">
-              {m.value}
-              <span className="text-base font-normal text-[#8C8C86] ml-1.5">{m.unit}</span>
-            </span>
+            {m.value == null ? (
+              <span className="text-2xl sm:text-3xl font-black leading-none" style={{ color: SIN_DATO_GRIS }}>
+                sin datos
+              </span>
+            ) : (
+              <span className="text-4xl sm:text-5xl font-black text-[#1A1A18] leading-none tabular-nums">
+                {m.value}
+                <span className="text-base font-normal text-[#8C8C86] ml-1.5">{m.unit}</span>
+              </span>
+            )}
           </div>
         ))}
       </div>

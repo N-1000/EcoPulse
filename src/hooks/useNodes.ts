@@ -89,12 +89,12 @@ const _ensureForecast = () => {
   _forecastStatus = 'loading';
   _notify();
   fetchDailyForecast().then(daily => {
-    if (daily) {
-      _factors = {
-        rainProbMax: daily.precipitation_probability_max?.[0] ?? 45,
-        windSpeedMax: daily.wind_speed_10m_max?.[0] ?? 11,
-        uvIndexMax: daily.uv_index_max?.[0] ?? 7.5,
-      };
+    const rainProbMax = daily?.precipitation_probability_max?.[0];
+    const windSpeedMax = daily?.wind_speed_10m_max?.[0];
+    const uvIndexMax = daily?.uv_index_max?.[0];
+    // Con el clima incompleto no se ajusta con valores supuestos: cuenta como fallo.
+    if (rainProbMax != null && windSpeedMax != null && uvIndexMax != null) {
+      _factors = { rainProbMax, windSpeedMax, uvIndexMax };
       _forecastStatus = 'ok';
     } else {
       _forecastStatus = 'error';
