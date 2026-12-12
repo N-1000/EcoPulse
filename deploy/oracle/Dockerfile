@@ -26,15 +26,17 @@ WORKDIR /home/app/backend
 
 # torch CPU antes que nada. El índice cpu de PyTorch tiene ruedas aarch64;
 # si lo resolviera sentence-transformers desde PyPI en x86 bajaría la de CUDA.
-# Versión fija: la paridad de decisiones (README) depende de la versión de torch.
-RUN pip install --no-cache-dir --user torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+# Versiones fijas (constraints.txt, las de backend/.venv): la paridad de
+# decisiones (README) depende de ellas.
+COPY --chown=app deploy/oracle/constraints.txt .
+RUN pip install --no-cache-dir --user -c constraints.txt torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 
 COPY --chown=app backend/requirements.txt .
 RUN --mount=type=secret,id=GITHUB_TOKEN,mode=0444,required=true \
     GIT_CONFIG_COUNT=1 \
     GIT_CONFIG_KEY_0="url.https://x-access-token:$(cat /run/secrets/GITHUB_TOKEN)@github.com/.insteadOf" \
     GIT_CONFIG_VALUE_0="https://github.com/" \
-    pip install --no-cache-dir --user -r requirements.txt
+    pip install --no-cache-dir --user -c constraints.txt -r requirements.txt
 
 # El modelo queda dentro de la imagen: el arranque no depende de la red.
 # Misma revisión fijada que usa load_model(): con HF_HUB_OFFLINE=1 tiene que
