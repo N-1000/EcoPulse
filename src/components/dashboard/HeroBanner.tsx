@@ -60,7 +60,7 @@ const HeroBanner = ({ onExploreMap, onOpenChat }: HeroBannerProps) => {
           </h1>
 
           <p className="text-base sm:text-lg md:text-xl text-emerald-50 font-medium max-w-xl mx-auto drop-shadow-lg" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.6)' }}>
-            Monitoreo atmosférico de alta resolución en tiempo real para proteger tu salud y planificar tus actividades al aire libre.
+            Monitoreo del aire de Cali para proteger tu salud y planificar tus actividades al aire libre.
           </p>
         </div>
 
@@ -131,7 +131,7 @@ const HeroBanner = ({ onExploreMap, onOpenChat }: HeroBannerProps) => {
           <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-10 text-xs text-stone-800 font-bold bg-white/75 backdrop-blur-md px-6 py-2 rounded-full border border-white/60 shadow-md">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-              <span>Sensores IoT en tiempo real</span>
+              <span>Sensores IoT de la red Tángara</span>
             </div>
             <div className="hidden sm:inline-block text-stone-400">·</div>
             <div className="flex items-center gap-2">

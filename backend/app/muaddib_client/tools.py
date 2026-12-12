@@ -94,7 +94,7 @@ def ayuda_metodologia() -> str:
     return (
         "El ICA (Índice de Calidad del Aire) resume la concentración de PM2.5 medida por la "
         "red Tángara: sensores IoT distribuidos por Cali. Se calcula con la fórmula EPA / "
-        "Resolución 2254 del MinAmbiente, y los datos se guardan en tiempo real."
+        "Resolución 2254 del MinAmbiente."
     )
 
 

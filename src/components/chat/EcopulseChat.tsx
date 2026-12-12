@@ -309,7 +309,7 @@ const EcopulseChat = ({ onClose, currentPage = 'inicio', onAction, onNavigate }:
       const fallbackMsg: Message = {
         id: generateId(),
         sender: 'ecopulse-ai',
-        text: '¡Mirá ve! Tuve un inconveniente al consultar los datos en tiempo real. Intenta de nuevo en un momento, parcero. 🌿',
+        text: '¡Mirá ve! Tuve un inconveniente al consultar los datos. Intenta de nuevo en un momento, parcero. 🌿',
         timestamp: new Date(),
       };
       setMessages(prev => [...prev, fallbackMsg]);
