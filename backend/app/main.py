@@ -37,8 +37,17 @@ async def lifespan(app: FastAPI):
     yield
 
 
+settings = get_settings()
+
+# /docs, /redoc y /openapi.json son un mapa de la API: mismo interruptor que los
+# demás endpoints de desarrollo. El healthcheck del deploy usa /health/ready.
+_documentar = settings.enable_dev_endpoints
+
 app = FastAPI(
     title="EcoPulse API",
+    docs_url="/docs" if _documentar else None,
+    redoc_url="/redoc" if _documentar else None,
+    openapi_url="/openapi.json" if _documentar else None,
     description="Backend de Inteligencia Ambiental Urbana. Consume la capa Silver "
     "(tangara_plata) para sensores en vivo y la capa Oro (tangara_oro) para analíticas.",
     version="0.1.0",
@@ -49,8 +58,6 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
 app.include_router(chat.router)
-
-settings = get_settings()
 
 app.add_middleware(
     CORSMiddleware,
