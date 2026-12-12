@@ -13,6 +13,7 @@
 #   - Nivel 2 (escalada a Claude vía resolver_escaladas): usa
 #     `respuesta_texto`, o el texto genérico si vino `fallback_seguro`.
 # ===================================================
+import asyncio
 import logging
 import random
 import time
@@ -61,8 +62,8 @@ _DISPONIBLE: dict[str, Callable[[], bool]] = {
     "en_vivo": lambda: hay_datos_en_vivo(obtener_nodos_actuales()),
 }
 
-# Sin ClickHouse cada comprobación es un ping que puede tardar segundos y
-# bloquea el event loop: el resultado se recuerda este tiempo.
+# Sin ClickHouse cada comprobación es un ping que puede tardar segundos:
+# el resultado se recuerda este tiempo.
 _TTL_DISPONIBLE = 60.0
 _CACHE_DISPONIBLE: dict[str, tuple[float, bool]] = {}
 
@@ -353,12 +354,31 @@ async def process_chat(request: Request, chat_request: ChatRequest) -> ChatRespo
     herramientas_por_nombre = {h.name: h for h in motor.herramientas}
     acciones_sin_desagregacion = motor.config.get("acciones_sin_desagregacion", frozenset())
 
-    fragmentos: list[str] = []
-    acciones: list[UIAction] = []
     global _total_decisiones
     for decision in resultado.decisiones:
         log_decision(EventoDecision(decision=decision, latencia_ms=latencia_ms))
         _total_decisiones += 1
+
+    # Herramientas y comprobaciones son síncronas (noticias, ClickHouse): en un
+    # hilo aparte para no detener el event loop mientras esperan.
+    reply, acciones = await asyncio.to_thread(
+        _componer_respuesta, resultado.decisiones, herramientas_por_nombre, acciones_sin_desagregacion
+    )
+    traza: list[DecisionTrace] = []
+    if get_settings().exponer_traza_muaddib:
+        traza = [_traza(d) for d in resultado.decisiones]
+    return ChatResponse(reply=reply, ai_actions=acciones, trace=traza)
+
+
+def _componer_respuesta(
+    decisiones: list[Decision],
+    herramientas_por_nombre: dict[str, Herramienta],
+    acciones_sin_desagregacion: frozenset[str],
+) -> tuple[str, list[UIAction]]:
+    """Texto y UIActions de todas las decisiones. Bloqueante: llamar fuera del event loop."""
+    fragmentos: list[str] = []
+    acciones: list[UIAction] = []
+    for decision in decisiones:
         texto, ui = _procesar_decision(decision, herramientas_por_nombre, acciones_sin_desagregacion)
         if texto:
             fragmentos.append(texto)
@@ -382,10 +402,7 @@ async def process_chat(request: Request, chat_request: ChatRequest) -> ChatRespo
                 },
             )
         )
-    traza: list[DecisionTrace] = []
-    if get_settings().exponer_traza_muaddib:
-        traza = [_traza(d) for d in resultado.decisiones]
-    return ChatResponse(reply=reply, ai_actions=acciones, trace=traza)
+    return reply, acciones
 
 
 def _traza(decision: Decision) -> DecisionTrace:
