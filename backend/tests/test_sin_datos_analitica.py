@@ -57,7 +57,7 @@ def test_serie_por_sensor_sin_datos_va_vacia(sin_datos):
     }
 
 
-@pytest.mark.parametrize("year", ["2026", "2025"])
+@pytest.mark.parametrize("year", [2026, 2025])
 def test_historico_mensual_sin_datos_va_vacio(sin_datos, year):
     assert analytics.get_monthly_historical_clickhouse(year) == []
 
