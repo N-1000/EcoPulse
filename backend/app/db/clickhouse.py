@@ -45,6 +45,9 @@ def _build_client() -> Client:
         password=settings.clickhouse_password,
         database=settings.clickhouse_database,
         secure=settings.clickhouse_secure,
+        # Segundos para abrir la conexión (el default de la librería es 10): sin
+        # ClickHouse, cada ping retiene un hilo durante este tiempo.
+        connect_timeout=3,
         # Read-only a nivel de sesión: bloquea cualquier escritura accidental.
         settings={"readonly": 1},
     )
