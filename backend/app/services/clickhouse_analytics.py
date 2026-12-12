@@ -10,19 +10,24 @@ import logging
 import time
 from app.db.clickhouse import query_rows, ping
 from app.core.config import get_settings
+from app.core.en_vuelo import una_en_vuelo
 from app.utils.ica import calcular_ica_valor
 
 logger = logging.getLogger(__name__)
 
 
-_CACHE_MONTHLY: Dict[str, tuple[float, List[Dict[str, Any]]]] = {}
+_CACHE_MONTHLY: Dict[int, tuple[float, List[Dict[str, Any]]]] = {}
 _CACHE_TRENDS: Dict[str, tuple[float, Dict[str, Any]]] = {}
 _CACHE_SENSOR_SERIE: Optional[tuple[float, Dict[str, Any]]] = None
 CACHE_TTL = 180.0  # 3 minutos
 
 
-def get_monthly_historical_clickhouse(year: str = "2026") -> List[Dict[str, Any]]:
+def get_monthly_historical_clickhouse(year: int = 2026) -> List[Dict[str, Any]]:
     """Consulta los promedios mensuales agregados reales desde ClickHouse."""
+    return una_en_vuelo(("mensual", year), lambda: _historico_mensual(year))
+
+
+def _historico_mensual(year: int) -> List[Dict[str, Any]]:
     now_ts = time.time()
     if year in _CACHE_MONTHLY:
         cached_time, cached_data = _CACHE_MONTHLY[year]
@@ -47,9 +52,9 @@ def get_monthly_historical_clickhouse(year: str = "2026") -> List[Dict[str, Any]
         ORDER BY mes_num ASC
     """
     try:
-        rows = query_rows(query, {"year": int(year)})
+        rows = query_rows(query, {"year": year})
         if rows:
-            formatted = _format_all_12_months(rows, int(year))
+            formatted = _format_all_12_months(rows, year)
             _CACHE_MONTHLY[year] = (now_ts, formatted)
             return formatted
         logger.warning(
@@ -69,7 +74,10 @@ def get_24h_trends_clickhouse(metric: str = "24h") -> Dict[str, Any]:
     metric_clean = metric.lower().strip()
     if metric_clean not in ("24h", "pm25", "co2"):
         metric_clean = "24h"
+    return una_en_vuelo(("tendencia", metric_clean), lambda: _tendencia_24h(metric_clean))
 
+
+def _tendencia_24h(metric_clean: str) -> Dict[str, Any]:
     now_ts = time.time()
     if metric_clean in _CACHE_TRENDS:
         cached_time, cached_data = _CACHE_TRENDS[metric_clean]
@@ -247,6 +255,10 @@ def get_serie_por_sensor() -> Dict[str, Any]:
     en las últimas 24h desde ClickHouse, agrupadas por intervalos de 30 minutos.
     Mantiene el diseño visual de EcoPulse — solo provee los datos.
     """
+    return una_en_vuelo("serie_por_sensor", _serie_por_sensor)
+
+
+def _serie_por_sensor() -> Dict[str, Any]:
     global _CACHE_SENSOR_SERIE_DATA
     now_ts = time.time()
 
@@ -278,7 +290,9 @@ def get_serie_por_sensor() -> Dict[str, Any]:
         top_rows = query_rows(query_top)
         if not top_rows:
             logger.warning("get_serie_por_sensor: sin datos — sin sensores con >=10 lecturas en 24h")
-            return _sin_datos_serie_por_sensor()
+            vacio = _sin_datos_serie_por_sensor()
+            _CACHE_SENSOR_SERIE_DATA = (now_ts, vacio)
+            return vacio
 
         top_sensors = [r["sensor_id"] for r in top_rows]
         sensor_avg = {r["sensor_id"]: round(float(r["avg_pm25"]), 1) for r in top_rows}
@@ -392,6 +406,10 @@ def get_hourly_pattern_clickhouse() -> Dict[str, Any]:
     (el respaldo congelado en `snapshotDate`), para que la web no presente la
     foto como si fuera de ahora.
     """
+    return una_en_vuelo("patron_horario", _patron_horario)
+
+
+def _patron_horario() -> Dict[str, Any]:
     global _CACHE_HOURLY_PATTERN
     now_ts = time.time()
     if _CACHE_HOURLY_PATTERN is not None:

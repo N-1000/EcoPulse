@@ -2,9 +2,10 @@
 # ===================================================
 # ECOPULSE 2026 - Router de Calidad del Aire y Analítica (Capa Oro)
 # ===================================================
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from typing import List, Dict, Any
 
+from app.core.limiter import limiter
 from app.services.clickhouse_analytics import (
     get_monthly_historical_clickhouse,
     get_24h_trends_clickhouse,
@@ -15,17 +16,25 @@ from app.services.clickhouse_analytics import (
 
 router = APIRouter(prefix="/api/v1/air-quality", tags=["calidad-aire"])
 
+# Por IP y por ruta. La web pide cada una al cargar (la serie por sensor, además,
+# una vez por minuto): deja margen para varias pestañas tras la misma IP.
+LIMITE_ANALITICA = "120/minute"
+
 
 @router.get("/monthly-historical")
+@limiter.limit(LIMITE_ANALITICA)
 def get_monthly_historical(
-    year: str = Query("2026", description="Año a consultar (e.g. 2026, 2025)")
+    request: Request,
+    year: int = Query(2026, ge=2018, le=2100, description="Año a consultar (e.g. 2026, 2025)"),
 ) -> List[Dict[str, Any]]:
     """Devuelve las métricas mensuales agregadas de la Capa Oro (`tangara_oro`)."""
     return get_monthly_historical_clickhouse(year)
 
 
 @router.get("/trends-24h")
+@limiter.limit(LIMITE_ANALITICA)
 def get_24h_trends(
+    request: Request,
     metric: str = Query("24h", description="Métrica a consultar: 24h, pm25, co2")
 ) -> Dict[str, Any]:
     """Devuelve la tendencia horaria cronológica de las últimas 24h desde ClickHouse."""
@@ -33,7 +42,8 @@ def get_24h_trends(
 
 
 @router.get("/serie-por-sensor")
-def get_serie_sensores() -> Dict[str, Any]:
+@limiter.limit(LIMITE_ANALITICA)
+def get_serie_sensores(request: Request) -> Dict[str, Any]:
     """
     Devuelve las series temporales de PM2.5 de los top 12 sensores más activos
     en intervalos de 30 minutos durante las últimas 24h (hora Cali).
@@ -43,7 +53,8 @@ def get_serie_sensores() -> Dict[str, Any]:
 
 
 @router.get("/hourly-pattern")
-def get_hourly_pattern() -> Dict[str, Any]:
+@limiter.limit(LIMITE_ANALITICA)
+def get_hourly_pattern(request: Request) -> Dict[str, Any]:
     """
     Promedio real de PM2.5/ICA por hora del día (0-23h), agregado sobre
     todo el histórico de la red Tángara. Usado por HeatmapHoras para
