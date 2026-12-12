@@ -58,6 +58,19 @@ El script manda 21 pedidos, cada uno con otra IP inventada en `X-Forwarded-For`,
 
 Por último, en GitHub, cambiá la variable de repo `DEMO_API_URL` a `https://demo.tu-dominio.com` y volvé a correr el workflow de Pages.
 
+## ClickHouse (opcional)
+
+Sin variables `CLICKHOUSE_*` la demo sale "sin datos": los nodos aparecen inactivos, las gráficas y el chat lo dicen, y la guía horaria muestra la foto del 20 de septiembre de 2026 avisando que no es en vivo. Para mostrar datos, editá en la VM el archivo que creó `arranque.sh`, descomentá solo las variables que vayas a completar (una variable descomentada y vacía pisa el valor por defecto, y con `CLICKHOUSE_PORT=` o `CLICKHOUSE_SECURE=` vacíos el backend no arranca) y reiniciá:
+
+```bash
+sudoedit /etc/ecopulse-demo/app.env
+sudo chown root:root /etc/ecopulse-demo/app.env && sudo chmod 600 /etc/ecopulse-demo/app.env
+sudo systemctl restart ecopulse-demo
+curl -s http://127.0.0.1:8000/health   # "clickhouse":"conectado"
+```
+
+El archivo tiene la contraseña: tiene que quedar `root:root` con permisos `600` y no se copia al repo. Docker lo lee con `--env-file`, que toma cada línea al pie de la letra: sin comillas alrededor del valor y sin comentarios al final de la línea. Usá una cuenta de ClickHouse de solo lectura. No está probado en una VM real con ClickHouse conectado.
+
 ## Riesgos y pendientes
 
 **Límites de la A1, corregidos.** La documentación vigente de Oracle da 1.500 OCPU-hora y 9.000 GB-hora por mes para A1, equivalentes a 2 OCPU y 12 GB, no 4 OCPU y 24 GB (ver [Always Free Resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm)). Para esta demo alcanza igual: el backend usa alrededor de 1,4 GB.
