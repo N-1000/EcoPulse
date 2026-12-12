@@ -381,12 +381,17 @@ def _sin_datos_serie_por_sensor() -> Dict[str, Any]:
 # lunes a viernes como describía el texto original.
 # ═══════════════════════════════════════════════════════════
 
-_CACHE_HOURLY_PATTERN: Optional[tuple[float, List[Dict[str, Any]]]] = None
+_CACHE_HOURLY_PATTERN: Optional[tuple[float, Dict[str, Any]]] = None
 HOURLY_PATTERN_TTL = 3600.0  # 1 hora -- es un promedio agregado sobre todo el histórico, no cambia rápido
 
 
-def get_hourly_pattern_clickhouse() -> List[Dict[str, Any]]:
-    """Promedio real de PM2.5/ICA por hora del día, agregado sobre todo el histórico de la red Tángara."""
+def get_hourly_pattern_clickhouse() -> Dict[str, Any]:
+    """Promedio real de PM2.5/ICA por hora del día, agregado sobre todo el histórico de la red Tángara.
+
+    `source` dice de dónde salen las horas: "consulta" (ClickHouse) o "foto"
+    (el respaldo congelado en `snapshotDate`), para que la web no presente la
+    foto como si fuera de ahora.
+    """
     global _CACHE_HOURLY_PATTERN
     now_ts = time.time()
     if _CACHE_HOURLY_PATTERN is not None:
@@ -397,7 +402,7 @@ def get_hourly_pattern_clickhouse() -> List[Dict[str, Any]]:
     settings = get_settings()
     if not ping():
         logger.warning("get_hourly_pattern_clickhouse: fallback estático — ping a ClickHouse falló")
-        return _FALLBACK_HOURLY_PATTERN
+        return _patron_de_la_foto()
 
     query = f"""
         SELECT
@@ -411,7 +416,7 @@ def get_hourly_pattern_clickhouse() -> List[Dict[str, Any]]:
     try:
         rows = query_rows(query)
         if rows and len(rows) == 24:
-            result = [
+            horas = [
                 {
                     "hour": int(r["hora"]),
                     "avgPm25": float(r["avg_pm25"]),
@@ -419,6 +424,7 @@ def get_hourly_pattern_clickhouse() -> List[Dict[str, Any]]:
                 }
                 for r in sorted(rows, key=lambda r: r["hora"])
             ]
+            result = {"source": "consulta", "snapshotDate": None, "hours": horas}
             _CACHE_HOURLY_PATTERN = (now_ts, result)
             return result
         logger.warning(
@@ -427,14 +433,20 @@ def get_hourly_pattern_clickhouse() -> List[Dict[str, Any]]:
     except Exception as exc:
         logger.warning("get_hourly_pattern_clickhouse: fallback estático — excepción en la query: %s", exc)
 
-    _CACHE_HOURLY_PATTERN = (now_ts, _FALLBACK_HOURLY_PATTERN)
-    return _FALLBACK_HOURLY_PATTERN
+    foto = _patron_de_la_foto()
+    _CACHE_HOURLY_PATTERN = (now_ts, foto)
+    return foto
+
+
+def _patron_de_la_foto() -> Dict[str, Any]:
+    return {"source": "foto", "snapshotDate": FECHA_FOTO_HORARIA, "hours": _FALLBACK_HOURLY_PATTERN}
 
 
 # Fallback offline: no es una curva inventada -- es el snapshot real medido
 # el 2026-09-20 (misma query de arriba, contra 65M+ lecturas), congelado
 # para cuando ClickHouse no responde. Es el único respaldo con cifras de
 # este archivo: el resto de las consultas sin datos responden vacío.
+FECHA_FOTO_HORARIA = "2026-09-20"
 _FALLBACK_HOURLY_PATTERN: List[Dict[str, Any]] = [
     {"hour": h, "avgPm25": pm25, "avgIca": calcular_ica_valor(pm25)}
     for h, pm25 in enumerate([
