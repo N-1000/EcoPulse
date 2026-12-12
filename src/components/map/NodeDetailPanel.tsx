@@ -44,12 +44,19 @@ const NodeForecastRows = ({ node }: { node: TangaraNode }) => {
           const dateStr = daily.time[offset];
           const d = dateStr ? new Date(dateStr) : null;
           const dayLabel = offset === 1 ? 'Mañana' : d ? DAYS_OF_WEEK[d.getDay()] : `+${offset}d`;
-          const factors = {
-            rainProbMax: daily.precipitation_probability_max[offset] ?? 45,
-            windSpeedMax: daily.wind_speed_10m_max[offset] ?? 11,
-            uvIndexMax: daily.uv_index_max[offset] ?? 7.5,
-          };
-          const projected = projectIca(baseIca, factors, offset);
+          const rainProbMax = daily.precipitation_probability_max[offset];
+          const windSpeedMax = daily.wind_speed_10m_max[offset];
+          const uvIndexMax = daily.uv_index_max[offset];
+          // Sin alguno de los tres no hay proyección para ese día.
+          if (rainProbMax == null || windSpeedMax == null || uvIndexMax == null) {
+            return (
+              <div key={offset} className="flex items-center justify-between text-[10px]">
+                <span className="font-bold text-gray-500 w-16">{dayLabel}</span>
+                <span className="font-semibold text-gray-400">Sin datos</span>
+              </div>
+            );
+          }
+          const projected = projectIca(baseIca, { rainProbMax, windSpeedMax, uvIndexMax }, offset);
           const level = getIcaLevel(projected);
           return (
             <div key={offset} className="flex items-center justify-between text-[10px]">

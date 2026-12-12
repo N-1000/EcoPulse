@@ -368,10 +368,10 @@ const MapPage = () => {
               <Polyline
                 positions={pts}
                 pathOptions={{
-                  color: wind.speed > 12 ? '#E0F2FE' : '#7DD3FC',
+                  color: (wind.speed ?? 0) > 12 ? '#E0F2FE' : '#7DD3FC',
                   weight: 1.8,
                   opacity: 0.85,
-                  className: wind.speed > 12 ? 'wind-flow-fast' : 'wind-flow-normal',
+                  className: (wind.speed ?? 0) > 12 ? 'wind-flow-fast' : 'wind-flow-normal',
                 }}
               />
             </Fragment>
@@ -484,14 +484,14 @@ const MapPage = () => {
         <div className="absolute top-4 left-4 z-[400] space-y-2">
           {/* Tarjeta del clima — Open-Meteo real, no un valor fijo */}
           {!selectedCluster && !isRoutingMode && weather.temperature !== null && (() => {
-            const { weather: type, condition } = mapWmoToWeather(weather.weatherCode ?? 1);
-            const WeatherIcon = WEATHER_ICONS[type];
+            const info = weather.weatherCode === null ? null : mapWmoToWeather(weather.weatherCode);
+            const WeatherIcon = info ? WEATHER_ICONS[info.weather] : Cloud;
             return (
               <div className="bg-white/90 backdrop-blur-md border border-gray-150 rounded-2xl px-4 py-2.5 flex items-center gap-2.5 shadow-[0_8px_30px_rgba(0,0,0,0.04)]">
                 <WeatherIcon size={22} className="text-yellow-500 flex-shrink-0" />
                 <div>
                   <p className="text-sm font-black text-gray-800 leading-tight">{weather.temperature.toFixed(1)}°C</p>
-                  <p className="text-[10px] text-gray-400 font-bold">{condition}</p>
+                  <p className="text-[10px] text-gray-400 font-bold">{info?.condition ?? 'Condición sin datos'}</p>
                 </div>
               </div>
             );
@@ -546,11 +546,13 @@ const MapPage = () => {
         <MapLegend routeResult={routeResult} />
 
 
-        {/* Indicador de viento en tiempo real — esquina inferior izquierda */}
+        {/* Indicador de viento (Open-Meteo) — esquina inferior izquierda */}
         <div className="absolute bottom-4 left-4 z-[400] flex items-center gap-2 bg-white/90 backdrop-blur-md border border-sky-100 rounded-xl px-3 py-1.5 shadow-[0_4px_15px_rgba(0,0,0,0.03)]">
           <Wind size={12} className="animate-pulse text-sky-500" />
           <span className="text-[10px] font-bold text-sky-600">
-            Viento real: {wind.speed} km/h · Dir: {wind.direction}°
+            {wind.speed === null || wind.direction === null
+              ? 'Viento: sin datos'
+              : `Viento (Open-Meteo): ${wind.speed} km/h · Dir: ${wind.direction}°`}
           </span>
           <span className="w-1.5 h-1.5 rounded-full bg-sky-400 animate-pulse" />
         </div>

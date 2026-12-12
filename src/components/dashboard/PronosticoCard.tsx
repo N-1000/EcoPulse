@@ -1,7 +1,7 @@
 // ===================================================
 // ECOPULSE 2026 - components/dashboard/PronosticoCard.tsx
 // Pronóstico Meteorológico y Atmosférico de Alta Precisión para Cali.
-// Conectado en tiempo real con Open-Meteo (temperaturas, lluvia, UV, viento,
+// Pronóstico de Open-Meteo (temperaturas, lluvia, UV, viento,
 // desglose horario y proyección de calidad del aire ICA).
 // ===================================================
 import { useState, useEffect, useMemo, useCallback } from 'react';
@@ -34,22 +34,22 @@ interface DayForecastData {
   dateKey: string;
   dayName: string;
   fullDateStr: string;
-  weather: WeatherType;
-  tempMax: number;
-  tempMin: number;
+  // null = Open-Meteo no entregó el valor ("sin datos", nunca un relleno).
+  weather: WeatherType | null;
+  tempMax: number | null;
+  tempMin: number | null;
   condition: string;
-  rainProb: number;
-  uvIndex: number;
-  windSpeed: number;
-  humidityMax: number;
+  rainProb: number | null;
+  uvIndex: number | null;
+  windSpeed: number | null;
   icaEstimated: number | null; // null = sin ICA en vivo desde el cual proyectar
   icaLabel: string;
   icaColor: string;
   hourly: Array<{
     timeLabel: string;
-    temp: number;
-    weather: WeatherType;
-    rainProb: number;
+    temp: number | null;
+    weather: WeatherType | null;
+    rainProb: number | null;
   }>;
 }
 
@@ -61,13 +61,18 @@ const getUvSeverity = (uv: number): { label: string; color: string } => {
   return { label: 'Extremo', color: '#7E22CE' };
 };
 
+/** Número de Open-Meteo, o null si no vino. */
+const numero = (v: unknown): number | null => (typeof v === 'number' ? v : null);
+const redondeado = (v: unknown): number | null => (typeof v === 'number' ? Math.round(v) : null);
+
 const PronosticoCard = () => {
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(0);
   const { metrics } = useAirQuality();
   const { sinDatosEnVivo } = useDataMode();
   const currentWind = useCurrentWeather();
   const [apiData, setApiData] = useState<any | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<Date>(new Date());
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [fetchFailed, setFetchFailed] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const fetchWeatherData = useCallback(() => {
@@ -84,10 +89,14 @@ const PronosticoCard = () => {
         if (data && data.daily) {
           setApiData(data);
           setLastUpdated(new Date());
+          setFetchFailed(false);
+        } else {
+          setFetchFailed(true);
         }
         setIsRefreshing(false);
       })
       .catch(() => {
+        setFetchFailed(true);
         setIsRefreshing(false);
       });
   }, []);
@@ -115,12 +124,8 @@ const PronosticoCard = () => {
       const fullDateStr = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
       const dateKey = d.toISOString().split('T')[0];
 
-      const tMax = daily?.temperature_2m_max?.[offset] !== undefined
-        ? Math.round(daily.temperature_2m_max[offset])
-        : 28 + (offset % 2);
-      const tMin = daily?.temperature_2m_min?.[offset] !== undefined
-        ? Math.round(daily.temperature_2m_min[offset])
-        : 19 + (offset % 2);
+      const tMax = redondeado(daily?.temperature_2m_max?.[offset]);
+      const tMin = redondeado(daily?.temperature_2m_min?.[offset]);
       // El código "resumen del día" de Open-Meteo toma el momento más
       // severo de las 24h (ej. una llovizna de la tarde) y lo usa como
       // titular del día completo, aunque el mediodía esté despejado.
@@ -128,20 +133,21 @@ const PronosticoCard = () => {
       // la hora actual para "Hoy", el mediodía para los días futuros
       // (todavía no tienen una "hora actual" propia).
       const representativeHourIdx = offset === 0 ? today.getHours() : offset * 24 + 12;
-      const wCode = hourly?.weather_code?.[representativeHourIdx]
-        ?? daily?.weather_code?.[offset]
-        ?? (offset === 0 ? 1 : 2);
-      const rainProb = daily?.precipitation_probability_max?.[offset] ?? (offset === 0 ? 35 : 45);
-      const uv = daily?.uv_index_max?.[offset] ?? 7.5;
-      const wind = daily?.wind_speed_10m_max?.[offset] ? Math.round(daily.wind_speed_10m_max[offset]) : 11;
-      const hum = 70 + (offset * 3) % 15;
+      const wCode = numero(hourly?.weather_code?.[representativeHourIdx])
+        ?? numero(daily?.weather_code?.[offset]);
+      const rainProb = numero(daily?.precipitation_probability_max?.[offset]);
+      const uv = numero(daily?.uv_index_max?.[offset]);
+      const wind = redondeado(daily?.wind_speed_10m_max?.[offset]);
 
-      const wInfo = mapWmoToWeather(wCode);
+      const wInfo = wCode == null ? null : mapWmoToWeather(wCode);
 
       // "Hoy" es el ICA de la red tal cual; solo los días siguientes se proyectan.
+      // Sin lluvia, viento o UV no hay proyección: no se rellenan.
       const projectedIca = currentIcaBase == null || offset === 0
         ? currentIcaBase
-        : projectIca(currentIcaBase, { rainProbMax: rainProb, windSpeedMax: wind, uvIndexMax: uv }, offset);
+        : rainProb == null || wind == null || uv == null
+          ? null
+          : projectIca(currentIcaBase, { rainProbMax: rainProb, windSpeedMax: wind, uvIndexMax: uv }, offset);
       const icaLabel = projectedIca == null ? 'Sin datos' : projectedIca <= 50 ? 'Buena' : projectedIca <= 100 ? 'Moderada' : 'Dañina (Sensible)';
       const icaColor = projectedIca == null ? SIN_DATO_GRIS : projectedIca <= 50 ? '#2D6A4F' : projectedIca <= 100 ? '#D97706' : '#EA580C';
 
@@ -150,19 +156,17 @@ const PronosticoCard = () => {
       const hoursKeyPoints = [6, 9, 12, 15, 18, 21];
       const hoursData = hoursKeyPoints.map(h => {
         const idx = dayStartHour + h;
-        const temp = hourly?.temperature_2m?.[idx] !== undefined
-          ? Math.round(hourly.temperature_2m[idx])
-          : (h === 12 || h === 15 ? tMax : h === 6 ? tMin : Math.round((tMax + tMin) / 2));
-        const pCode = hourly?.weather_code?.[idx] ?? wCode;
-        const pRain = hourly?.precipitation_probability?.[idx] ?? Math.round(rainProb * (h === 15 ? 1.2 : 0.6));
+        const temp = redondeado(hourly?.temperature_2m?.[idx]);
+        const pCode = numero(hourly?.weather_code?.[idx]);
+        const pRain = numero(hourly?.precipitation_probability?.[idx]);
 
         const hour12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
         const ampm = h >= 12 ? 'PM' : 'AM';
         return {
           timeLabel: `${hour12}:00 ${ampm}`,
           temp,
-          weather: mapWmoToWeather(pCode).weather,
-          rainProb: Math.min(100, pRain),
+          weather: pCode == null ? null : mapWmoToWeather(pCode).weather,
+          rainProb: pRain,
         };
       });
 
@@ -172,14 +176,13 @@ const PronosticoCard = () => {
         dateKey,
         dayName,
         fullDateStr,
-        weather: wInfo.weather,
+        weather: wInfo?.weather ?? null,
         tempMax: tMax,
         tempMin: tMin,
-        condition: wInfo.condition,
+        condition: wInfo?.condition ?? 'Condición sin datos',
         rainProb,
-        uvIndex: Math.round(uv * 10) / 10,
+        uvIndex: uv == null ? null : Math.round(uv * 10) / 10,
         windSpeed: wind,
-        humidityMax: hum,
         icaEstimated: projectedIca,
         icaLabel,
         icaColor,
@@ -189,18 +192,16 @@ const PronosticoCard = () => {
   }, [apiData, metrics.icaGeneral]);
 
   const activeDay = daysList[selectedDayIdx] || daysList[0];
-  const uvInfo = getUvSeverity(activeDay.uvIndex);
+  const uv = activeDay.uvIndex;
+  const uvInfo = uv == null ? null : getUvSeverity(uv);
   // Solo "Hoy" con la red en vivo es una medición; en modo Pronóstico también es estimado.
   const esMedido = (d: DayForecastData) => d.dayOffset === 0 && !sinDatosEnVivo;
-  // Antes del primer fetch, daysList ya devuelve 5 días con valores de
-  // reemplazo (28°C, 35% lluvia, etc.) para no romper el render — pero
-  // mostrarlos tal cual es un dato falso servido como real. Mientras
-  // apiData es null (nunca resolvió ni una vez), se muestra un skeleton
-  // en vez de esos números.
-  const isInitialLoading = apiData === null;
+  // Mientras Open-Meteo no responde ni una vez: skeleton; si falló, "sin datos".
+  const isInitialLoading = apiData === null && !fetchFailed;
 
-  const renderWeatherIcon = (type: WeatherType, size = 26) => {
+  const renderWeatherIcon = (type: WeatherType | null, size = 26) => {
     switch (type) {
+      case null:        return <span className="text-[10px] font-bold text-[#8C8C86]">sin datos</span>;
       case 'sun':       return <Sun       size={size} className="text-amber-500"  />;
       case 'rain':      return <CloudRain size={size} className="text-sky-500"    />;
       case 'drizzle':   return <CloudRain size={size} className="text-sky-400"    />;
@@ -223,14 +224,16 @@ const PronosticoCard = () => {
             </h3>
           </div>
           <p className="text-xs text-[#6B6B67] mt-0.5">
-            Santiago de Cali · Datos en tiempo real de Open-Meteo y Modelo Bioclimático EcoPulse
+            Santiago de Cali · Pronóstico de Open-Meteo y proyección por fórmula de EcoPulse
           </p>
         </div>
 
         <div className="flex items-center gap-3">
           <span className="text-[11px] font-semibold text-[#8C8C86] hidden sm:inline-flex items-center gap-1">
             <Clock size={12} />
-            Actualizado {lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true })}
+            {lastUpdated
+              ? `Actualizado ${lastUpdated.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true })}`
+              : 'Sin datos'}
           </span>
 
           <button
@@ -255,6 +258,13 @@ const PronosticoCard = () => {
           </div>
           {/* ── Skeleton del panel de detalle ── */}
           <div className="rounded-2xl h-[260px] bg-[#F5F2EB] border border-[#E8E0D0]" />
+        </div>
+      ) : apiData === null ? (
+        <div className="rounded-2xl bg-[#FAF7F2] border border-[#E8E0D0] min-h-[200px] flex flex-col items-center justify-center text-center px-6">
+          <span className="text-sm font-extrabold text-[#6B6B67]">Sin datos</span>
+          <span className="text-[11px] text-[#8C8C86] font-medium mt-1">
+            Open-Meteo no entregó el pronóstico.
+          </span>
         </div>
       ) : (
         <>
@@ -291,14 +301,14 @@ const PronosticoCard = () => {
 
               {/* Temperaturas */}
               <div className="flex items-baseline gap-1.5">
-                <span className="text-xl font-black text-[#1A1A18]">{d.tempMax}°</span>
-                <span className="text-xs font-bold text-[#8C8C86]">/ {d.tempMin}°</span>
+                <span className="text-xl font-black text-[#1A1A18]">{d.tempMax == null ? '—' : `${d.tempMax}°`}</span>
+                <span className="text-xs font-bold text-[#8C8C86]">/ {d.tempMin == null ? '—' : `${d.tempMin}°`}</span>
               </div>
 
               {/* Probabilidad de lluvia */}
               <div className="flex items-center gap-1 text-[11px] font-bold text-sky-700 mt-1">
                 <Umbrella size={12} className="text-sky-500" />
-                <span>{d.rainProb}%</span>
+                <span>{d.rainProb == null ? 'sin datos' : `${d.rainProb}%`}</span>
               </div>
 
               {/* Píldora de proyección ICA */}
@@ -356,7 +366,7 @@ const PronosticoCard = () => {
             </div>
             <div>
               <span className="text-[10px] font-bold text-[#8C8C86] uppercase block">Lluvia Máx</span>
-              <span className="text-sm font-black text-[#1A1A18]">{activeDay.rainProb}% prob.</span>
+              <span className="text-sm font-black text-[#1A1A18]">{activeDay.rainProb == null ? 'Sin datos' : `${activeDay.rainProb}% prob.`}</span>
             </div>
           </div>
 
@@ -366,8 +376,8 @@ const PronosticoCard = () => {
             </div>
             <div>
               <span className="text-[10px] font-bold text-[#8C8C86] uppercase block">Índice UV</span>
-              <span className="text-sm font-black" style={{ color: uvInfo.color }}>
-                {activeDay.uvIndex} ({uvInfo.label})
+              <span className="text-sm font-black" style={{ color: uvInfo?.color ?? SIN_DATO_GRIS }}>
+                {uvInfo ? `${uv} (${uvInfo.label})` : 'Sin datos'}
               </span>
             </div>
           </div>
@@ -378,7 +388,7 @@ const PronosticoCard = () => {
             </div>
             <div>
               <span className="text-[10px] font-bold text-[#8C8C86] uppercase block">Viento</span>
-              <span className="text-sm font-black text-[#1A1A18]">{activeDay.windSpeed} km/h</span>
+              <span className="text-sm font-black text-[#1A1A18]">{activeDay.windSpeed == null ? 'Sin datos' : `${activeDay.windSpeed} km/h`}</span>
             </div>
           </div>
 
@@ -409,8 +419,8 @@ const PronosticoCard = () => {
               >
                 <span className="text-[10px] font-bold text-[#8C8C86]">{h.timeLabel}</span>
                 <div className="my-1.5">{renderWeatherIcon(h.weather, 20)}</div>
-                <span className="text-sm font-black text-[#1A1A18]">{h.temp}°</span>
-                <span className="text-[9.5px] font-bold text-sky-600 mt-0.5">{h.rainProb}% lluvia</span>
+                <span className="text-sm font-black text-[#1A1A18]">{h.temp == null ? '—' : `${h.temp}°`}</span>
+                <span className="text-[9.5px] font-bold text-sky-600 mt-0.5">{h.rainProb == null ? 'sin datos' : `${h.rainProb}% lluvia`}</span>
               </div>
             ))}
           </div>

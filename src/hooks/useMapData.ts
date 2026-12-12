@@ -30,7 +30,7 @@ export interface UseMapDataResult {
 
 export const useMapData = (): UseMapDataResult => {
   const { nodes, isLoading } = useNodes();
-  const [rawWind, setRawWind] = useState<{ speed: number; direction: number }>({ speed: 10, direction: 270 });
+  const [rawWind, setRawWind] = useState<{ speed: number; direction: number } | null>(null);
 
   // 1. Filtrar nodos activos estrictamente
   const activeNodes = useMemo(() => {
@@ -55,11 +55,12 @@ export const useMapData = (): UseMapDataResult => {
 
   // 4. Generación de corrientes de viento y duración de animación
   const wind = useMemo<WindData>(() => {
-    const streams = generateWindStreams(rawWind.direction, CALI_CENTER);
-    const durationSec = Math.max(3, Math.min(18, 90 / Math.max(1, rawWind.speed)));
+    // Sin dato de viento no se dibujan corrientes.
+    const streams = rawWind ? generateWindStreams(rawWind.direction, CALI_CENTER) : [];
+    const durationSec = rawWind ? Math.max(3, Math.min(18, 90 / Math.max(1, rawWind.speed))) : 0;
     return {
-      speed: rawWind.speed,
-      direction: rawWind.direction,
+      speed: rawWind?.speed ?? null,
+      direction: rawWind?.direction ?? null,
       streams,
       animationDuration: `${durationSec}s`,
     };
