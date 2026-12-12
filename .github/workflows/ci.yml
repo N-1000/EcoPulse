@@ -89,10 +89,9 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11'
-          cache: 'pip'
-          cache-dependency-path: |
-            backend/requirements.txt
-            backend/requirements-dev.txt
+          # Sin caché de pip a propósito: este job instala MuadDib (privado) y la
+          # caché guardaría su wheel en un repo público, donde un PR de un fork
+          # puede restaurarla. Lo vigila tests/test_ci_sin_cache_de_muaddib.py.
 
       - name: Configurar acceso de solo lectura a MuadDib
         env:
