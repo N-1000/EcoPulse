@@ -55,7 +55,8 @@ def test_fallback_generico_incluye_suggest_options(client):
     sugeridas = [a for a in data["ai_actions"] if a["type"] == "suggest_options"]
     assert len(sugeridas) == 1
     opciones = sugeridas[0]["payload"]["options"]
-    assert len(opciones) == len(OPCIONES_SUGERIDAS)
+    # Sin ClickHouse (conftest) no se sugieren las que necesitan datos.
+    assert [o["query"] for o in opciones] == [o["query"] for o in OPCIONES_SUGERIDAS if not o.get("requiere")]
     for opcion in opciones:
         assert "label" in opcion and "query" in opcion
 

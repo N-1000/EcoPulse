@@ -36,6 +36,7 @@ const DataModeBanner = () => {
 
   let nota = 'Solo datos en vivo: ningún nodo está reportando, por eso no hay mediciones. Usa Pronóstico para ver una estimación.';
   if (esPronostico && forecastStatus === 'loading') nota = 'Cargando el clima de hoy…';
+  else if (!ultimaLectura) nota = 'Ningún nodo está reportando y no hay una última lectura desde la cual estimar: sin datos.';
   else if (sinClima) nota = 'No se pudo obtener el clima: se muestra la última lectura antes del corte, sin ajustar. No es una medición.';
   else if (esPronostico) nota = 'Estimación: última lectura real antes del corte, ajustada con lluvia, viento y UV de hoy (Open-Meteo). No es una medición.';
 

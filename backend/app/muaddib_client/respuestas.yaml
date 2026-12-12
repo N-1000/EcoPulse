@@ -38,6 +38,7 @@ opciones_sugeridas:
     emoji: "📈"
     query: "como ha variado el aire en las ultimas 24 horas"
     intencion_esperada: consultar_tendencia_calidad_aire
+    requiere: [tendencia_24h]
   - label: "Noticias ambientales"
     emoji: "📰"
     query: "hay noticias sobre el medio ambiente en cali"
@@ -60,14 +61,12 @@ validacion:
 no_capacidad:
   consultar_pronostico: >-
     Todavía no tengo un modelo de pronóstico del aire -- eso no existe en el
-    backend de EcoPulse. Te puedo mostrar la tendencia real de las últimas horas.
+    backend de EcoPulse.
   solicitar_reporte: >-
-    Todavía no genero reportes ni PDFs descargables. Puedo mostrarte el
-    histórico mensual o la tendencia de las últimas 24 horas si te sirve.
+    Todavía no genero reportes ni PDFs descargables.
   comparar_calidad_aire: >-
     Todavía no tengo el aire desagregado por comuna o barrio -- eso no está
-    disponible en los datos de EcoPulse hoy. Te puedo mostrar el estado
-    general de la ciudad.
+    disponible en los datos de EcoPulse hoy.
   activar_alerta: >-
     Todavía no tengo sistema de alertas -- EcoPulse no maneja cuentas de usuario.
   cancelar_alerta: >-
@@ -76,6 +75,20 @@ no_capacidad:
     Todavía no puedo configurar alertas -- EcoPulse no maneja cuentas de usuario.
   agregar_sensor: >-
     Todavía no tengo favoritos ni watchlist -- EcoPulse no maneja cuentas de usuario.
+
+# Ofrecimientos que se suman al texto de no_capacidad SOLO si el dato que se
+# ofrece existe en este momento (chat.py evalúa `requiere`). Sin ClickHouse no
+# hay tendencia, histórico ni estado de la red que mostrar.
+ofertas:
+  consultar_pronostico:
+    requiere: [tendencia_24h]
+    texto: Te puedo mostrar la tendencia real de las últimas horas.
+  solicitar_reporte:
+    requiere: [historico_mensual, tendencia_24h]
+    texto: Puedo mostrarte el histórico mensual o la tendencia de las últimas 24 horas si te sirve.
+  comparar_calidad_aire:
+    requiere: [en_vivo]
+    texto: Te puedo mostrar el estado general de la ciudad.
 
 # Aclaración genérica: se pega (chat.py) a la respuesta de cualquier accion
 # declarada en config.yaml::acciones_sin_desagregacion cuando el usuario
@@ -92,9 +105,9 @@ no_desagregado:
 # Contenido real, recuperado del agent_core.py original (borrado, ver
 # git show 9e2b481eabf7c8b2ecf01a7c2256ae7123a48cc0~1) -- no inventado.
 saludos:
-  - "¡Hola, ciudadano! Revisa el mapa EcoPulse para ver la calidad del aire en tiempo real en tu zona."
+  - "¡Hola, ciudadano! Pregúntame por la calidad del aire en Cali o abre el mapa EcoPulse."
   - "¡Claro que sí, parcero! Consulta el semáforo ICA en el mapa para planear tu actividad de forma segura."
-  - "¡Mirá ve! La red EcoPulse tiene datos en tiempo real del aire de Cali. ¿En qué te puedo ayudar?"
+  - "¡Mirá ve! Soy el asistente de EcoPulse sobre el aire de Cali. ¿En qué te puedo ayudar?"
   - "¡Qué nota, ciudadano! EcoPulse AI está aquí para ayudarte a explorar Cali de forma inteligente y ecológica."
 
 # Planes rápidos (pance/caminata/bici/borondo). pance tiene una aclaración
@@ -106,7 +119,7 @@ saludos:
 planes:
   pance:
     frases:
-      - "¡Uff, Pance es una verraquera, ciudadano! Consulta el sensor más cercano en el mapa para ver el ICA en tiempo real antes de salir. El río está bueno pa' refrescarse, eso sí."
+      - "¡Uff, Pance es una verraquera, ciudadano! Consulta el sensor más cercano en el mapa antes de salir. El río está bueno pa' refrescarse, eso sí."
       - "¡Mirá ve, qué plan tan chuzón! Revisa el semáforo del nodo Pance en el mapa. Si está verde, ¡vamos! Y no olvides cuidar el río."
     aclaracion: >-
       Ojo: todavía no tengo el aire desagregado por zona, así que no puedo
