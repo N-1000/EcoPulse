@@ -1,0 +1,10 @@
+# Solo para la imagen de deploy/oracle (pip -c): las versiones de backend/.venv,
+# para que la paridad x86/ARM no mezcle cambio de arquitectura con cambio de
+# versión. No es requirements.txt: el CI no lo usa.
+# tests/test_versiones_imagen_oracle.py verifica estos pines.
+torch==2.15.0
+sentence-transformers==6.3.0
+transformers==5.24.1
+tokenizers==0.23.3
+huggingface_hub==2.5.0
+numpy==2.4.6
