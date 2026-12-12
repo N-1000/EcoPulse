@@ -6,7 +6,7 @@
 //   GET  /api/nodes                          -> TangaraNode[]
 //   GET  /api/v1/air-quality/trends-24h      -> TrendData
 //   GET  /api/v1/air-quality/monthly-historical -> MonthRecord[]
-//   GET  /api/v1/air-quality/hourly-pattern     -> HourlyPatternPoint[]
+//   GET  /api/v1/air-quality/hourly-pattern     -> HourlyPattern
 //   GET  /api/routing/green-zones            -> park[]
 //   GET  /api/routing/best-destination       -> park
 //   POST /api/routing/healthy-route          -> RouteResult
@@ -74,12 +74,20 @@ export const fetch24hTrends = (metric = '24h'): Promise<TrendData | null> =>
 // --------------------------------------------------
 export interface HourlyPatternPoint { hour: number; avgPm25: number; avgIca: number; }
 
-export const fetchHourlyPattern = (): Promise<HourlyPatternPoint[]> =>
+/** 'foto' = respaldo congelado en `snapshotDate` (AAAA-MM-DD): no es una consulta de ahora. */
+export interface HourlyPattern {
+  source: 'consulta' | 'foto';
+  snapshotDate: string | null;
+  hours: HourlyPatternPoint[];
+}
+
+/** null = el backend no respondió. */
+export const fetchHourlyPattern = (): Promise<HourlyPattern | null> =>
   fetch(`${API_BASE_URL}/api/v1/air-quality/hourly-pattern`)
-    .then(r => { if (!r.ok) throw new Error(); return r.json() as Promise<HourlyPatternPoint[]>; })
+    .then((r): Promise<HourlyPattern> => { if (!r.ok) throw new Error(); return r.json(); })
     .catch(() => {
       console.warn('[EcoPulse] Backend no disponible — sin patrón horario real.');
-      return [] as HourlyPatternPoint[];
+      return null;
     });
 
 // --------------------------------------------------

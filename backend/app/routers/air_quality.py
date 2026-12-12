@@ -43,12 +43,13 @@ def get_serie_sensores() -> Dict[str, Any]:
 
 
 @router.get("/hourly-pattern")
-def get_hourly_pattern() -> List[Dict[str, Any]]:
+def get_hourly_pattern() -> Dict[str, Any]:
     """
     Promedio real de PM2.5/ICA por hora del día (0-23h), agregado sobre
     todo el histórico de la red Tángara. Usado por HeatmapHoras para
     mostrar cómo varía el aire durante el día con datos reales, no un
-    patrón hardcodeado.
+    patrón hardcodeado. `source` indica si respondió la consulta o la foto
+    del histórico (`snapshotDate`).
     """
     return get_hourly_pattern_clickhouse()
 
