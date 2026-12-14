@@ -298,7 +298,6 @@ def _serie_por_sensor() -> Dict[str, Any]:
         sensor_avg = {r["sensor_id"]: round(float(r["avg_pm25"]), 1) for r in top_rows}
 
         # Paso 2: obtener serie temporal de PM2.5 por sensor en intervalos de 30 min
-        sensors_tuple = "('" + "','".join(top_sensors) + "')"
         query_serie = f"""
             SELECT
                 name AS sensor_id,
@@ -306,12 +305,12 @@ def _serie_por_sensor() -> Dict[str, Any]:
                 round(avg(pm25), 2) AS avg_pm25
             FROM {settings.clickhouse_database}.plata_tangara_sensores
             WHERE time >= now() - INTERVAL 24 HOUR
-              AND name IN {sensors_tuple}
+              AND name IN {{sensores:Array(String)}}
               AND pm25 >= 0 AND pm25 <= 500
             GROUP BY sensor_id, intervalo
             ORDER BY sensor_id, intervalo ASC
         """
-        serie_rows = query_rows(query_serie)
+        serie_rows = query_rows(query_serie, {"sensores": top_sensors})
 
         # Paso 3: construir estructura {sensor_id: [{t, v}]}
         from collections import defaultdict
