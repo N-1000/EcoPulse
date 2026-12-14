@@ -38,3 +38,10 @@ def test_pasado_el_plazo_se_vuelve_a_probar():
         reloj[0] += clickhouse.SEGUNDOS_SIN_REPETIR_PING + 1
         clickhouse.ping()
     assert cliente.intentos == 2
+
+
+def test_una_consulta_colgada_no_retiene_el_hilo_cinco_minutos():
+    opciones = {}
+    with patch.object(clickhouse.clickhouse_connect, "get_client", lambda **k: opciones.update(k)):
+        clickhouse._build_client()
+    assert opciones["send_receive_timeout"] <= 30

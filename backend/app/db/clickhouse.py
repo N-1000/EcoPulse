@@ -49,6 +49,9 @@ def _build_client() -> Client:
         # Segundos para abrir la conexión (el default de la librería es 10): sin
         # ClickHouse, cada ping retiene un hilo durante este tiempo.
         connect_timeout=3,
+        # El default es 300 s: una consulta colgada retenía su hilo (y a quienes
+        # esperan ese mismo resultado) cinco minutos.
+        send_receive_timeout=30,
         # Read-only a nivel de sesión: bloquea cualquier escritura accidental.
         settings={"readonly": 1},
     )
