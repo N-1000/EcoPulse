@@ -54,6 +54,9 @@ validacion:
   mensaje_muy_largo: >-
     Tu mensaje es demasiado largo -- probá con una pregunta más corta
     sobre la calidad del aire en Cali.
+  demasiadas_partes: >-
+    Son demasiadas cosas en un solo mensaje. Envíame una o dos preguntas
+    por vez.
 
 # Reconocida-sin-capacidad: canonical.yaml declara action: [] para estas
 # intenciones a propósito (no hay auth/sesión, no hay endpoint, o el dato
