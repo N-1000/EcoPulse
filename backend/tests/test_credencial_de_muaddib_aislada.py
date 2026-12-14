@@ -10,6 +10,7 @@ import yaml
 
 RAIZ = Path(__file__).resolve().parents[2]
 CI = RAIZ / ".github" / "workflows" / "ci.yml"
+DOCKERFILE = RAIZ / "deploy" / "oracle" / "Dockerfile"
 
 
 def test_en_ci_no_se_instala_nada_con_la_llave_puesta():
@@ -21,3 +22,22 @@ def test_en_ci_no_se_instala_nada_con_la_llave_puesta():
     assert "fetch" in con_llave, "MuadDib se descarga mientras la llave está"
     assert not re.search(r"\bpip\b|\bnpm\b|\bpython", con_llave), con_llave
     assert pasos[quita].get("if") == "always()"
+
+
+def _instrucciones_run() -> list[str]:
+    texto = DOCKERFILE.read_text(encoding="utf-8")
+    unido = re.sub(r"(?m)^\s*#.*\n", "", texto).replace("\\\n", " ")
+    return [linea for linea in unido.splitlines() if linea.startswith("RUN ")]
+
+
+def test_en_la_imagen_no_se_instala_nada_con_el_token_montado():
+    con_token = [r for r in _instrucciones_run() if "id=GITHUB_TOKEN" in r]
+    assert len(con_token) == 1
+    assert "fetch" in con_token[0]
+    assert not re.search(r"\bpip\b|\bpython", con_token[0]), con_token[0]
+
+
+def test_la_imagen_final_no_hereda_la_etapa_del_token():
+    etapas = re.split(r"(?m)^FROM ", DOCKERFILE.read_text(encoding="utf-8"))[1:]
+    assert len(etapas) == 2
+    assert "GITHUB_TOKEN" not in re.sub(r"(?m)^\s*#.*$", "", etapas[-1])
