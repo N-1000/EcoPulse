@@ -20,7 +20,25 @@
 # Verificar esto en el entorno real antes de deployar; no se puede resolver
 # desde acá porque depende de la infraestructura, no del código.
 # ===================================================
+import ipaddress
+
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-limiter = Limiter(key_func=get_remote_address)
+
+
+def clave_por_red(request) -> str:
+    """La IP del visitante; en IPv6, su /64 (una sola conexión tiene 2^64 direcciones)."""
+    host = get_remote_address(request)
+    try:
+        ip = ipaddress.ip_address(host)
+    except ValueError:
+        return host
+    if ip.version == 4:
+        return host
+    if ip.ipv4_mapped:
+        return str(ip.ipv4_mapped)
+    return str(ipaddress.ip_network((int(ip), 64), strict=False))
+
+
+limiter = Limiter(key_func=clave_por_red)
