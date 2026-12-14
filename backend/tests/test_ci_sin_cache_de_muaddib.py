@@ -17,9 +17,9 @@ RUTAS_PERMITIDAS = {"~/.cache/huggingface"}
 
 def _instala_muaddib(job: dict) -> bool:
     comandos = "\n".join(str(paso.get("run", "")) for paso in job.get("steps", []))
-    # `-r backend/requirements.txt` trae la línea git+ de MuadDib; el job de
-    # auditoría que la filtra usa otro archivo (requirements-sin-muaddib.txt).
-    return "-r backend/requirements.txt" in comandos or "N-1000/MuadDib.git" in comandos
+    # Con la línea git+ de requirements.txt o clonándolo aparte. El job de
+    # auditoría solo filtra esa línea y no lo nombra.
+    return "-r backend/requirements.txt" in comandos or "N-1000/MuadDib.git" in comandos.replace("\\", "")
 
 
 def _jobs_con_muaddib():
