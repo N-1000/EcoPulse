@@ -7,13 +7,32 @@
 # toda escalada a Nivel 2 cae en fallback_seguro con motivo api_key_ausente.
 # Sin ClickHouse: los nodos salen "inactivo".
 #
-# MuadDib es privado: se instala con el secreto de build GITHUB_TOKEN, que va
-# por variables GIT_CONFIG_* de UN solo RUN y no queda en ninguna capa.
+# MuadDib es privado: una primera etapa lo descarga con el secreto de build
+# GITHUB_TOKEN, usando solo git; la imagen final lo instala desde esa copia, sin
+# el secreto. Instalar ejecuta código de terceros: con el token montado,
+# cualquier dependencia podía leerlo.
 # ===================================================
-FROM python:3.11-slim
+FROM python:3.11-slim AS muaddib
 
 RUN apt-get update && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
+
+# El commit sale de requirements.txt, única fuente del pin. El token va por
+# variables GIT_CONFIG_* de este RUN y no queda en ninguna capa.
+COPY backend/requirements.txt /tmp/requirements.txt
+RUN --mount=type=secret,id=GITHUB_TOKEN,required=true \
+    set -e; \
+    linea=$(grep -E '^git\+https://github\.com/N-1000/MuadDib\.git@[0-9a-f]{40}' /tmp/requirements.txt); \
+    sha=${linea##*@}; sha=${sha%%#*}; \
+    export GIT_CONFIG_COUNT=1 \
+        GIT_CONFIG_KEY_0="url.https://x-access-token:$(cat /run/secrets/GITHUB_TOKEN)@github.com/.insteadOf" \
+        GIT_CONFIG_VALUE_0="https://github.com/"; \
+    git init -q /muaddib; \
+    git -C /muaddib fetch -q --depth 1 https://github.com/N-1000/MuadDib.git "$sha"; \
+    git -C /muaddib checkout -q FETCH_HEAD; \
+    rm -rf /muaddib/.git
+
+FROM python:3.11-slim
 
 RUN useradd -m -u 1000 app
 USER app
@@ -32,11 +51,9 @@ COPY --chown=app deploy/oracle/constraints.txt .
 RUN pip install --no-cache-dir --user -c constraints.txt torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 
 COPY --chown=app backend/requirements.txt .
-RUN --mount=type=secret,id=GITHUB_TOKEN,mode=0444,required=true \
-    GIT_CONFIG_COUNT=1 \
-    GIT_CONFIG_KEY_0="url.https://x-access-token:$(cat /run/secrets/GITHUB_TOKEN)@github.com/.insteadOf" \
-    GIT_CONFIG_VALUE_0="https://github.com/" \
-    pip install --no-cache-dir --user -c constraints.txt -r requirements.txt
+RUN --mount=type=bind,from=muaddib,source=/muaddib,target=/tmp/muaddib \
+    grep -vE '^git\+' requirements.txt > /tmp/requirements-sin-muaddib.txt \
+    && pip install --no-cache-dir --user -c constraints.txt -r /tmp/requirements-sin-muaddib.txt /tmp/muaddib
 
 # El modelo queda dentro de la imagen: el arranque no depende de la red.
 # Misma revisión fijada que usa load_model(): con HF_HUB_OFFLINE=1 tiene que
