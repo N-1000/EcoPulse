@@ -31,3 +31,13 @@ def test_el_nombre_de_un_sensor_no_entra_en_el_texto_de_la_consulta():
     sql, parametros = consultas[1]
     assert MALICIOSO not in sql
     assert parametros == {"sensores": [MALICIOSO]}
+
+
+def test_un_anio_futuro_no_lanza_consulta_ni_ocupa_cache(client):
+    def _no(*_a, **_k):
+        raise AssertionError("no hay nada que consultar")
+
+    with patch.object(analytics, "ping", lambda: True), patch.object(analytics, "query_rows", _no):
+        respuestas = [client.get(f"/api/v1/air-quality/monthly-historical?year={y}") for y in (2090, 2100)]
+    assert [(r.status_code, r.json()) for r in respuestas] == [(200, []), (200, [])]
+    assert analytics._CACHE_MONTHLY == {}

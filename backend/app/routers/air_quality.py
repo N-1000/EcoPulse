@@ -2,6 +2,8 @@
 # ===================================================
 # ECOPULSE 2026 - Router de Calidad del Aire y Analítica (Capa Oro)
 # ===================================================
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Query, Request
 from typing import List, Dict, Any
 
@@ -28,6 +30,9 @@ def get_monthly_historical(
     year: int = Query(2026, ge=2018, le=2100, description="Año a consultar (e.g. 2026, 2025)"),
 ) -> List[Dict[str, Any]]:
     """Devuelve las métricas mensuales agregadas de la Capa Oro (`tangara_oro`)."""
+    # Un año futuro no tiene datos: cada uno sería otro barrido completo de la tabla.
+    if year > datetime.now(timezone(timedelta(hours=-5))).year:
+        return []
     return get_monthly_historical_clickhouse(year)
 
 
