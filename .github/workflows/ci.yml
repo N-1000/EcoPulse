@@ -135,10 +135,12 @@ jobs:
           path: ~/.cache/huggingface
           key: hf-paraphrase-multilingual-MiniLM-L12-v2-e8f8c21
 
+      # Este log es público: el traceback largo, las capturas y los avisos copian
+      # código de MuadDib. Para el detalle de un fallo, correrlo en local.
       - name: Tests del backend
         working-directory: backend
         run: |
-          "$RUNNER_TEMP/venv/bin/python" -m pytest -q -rs
+          "$RUNNER_TEMP/venv/bin/python" -m pytest -q -rs --tb=line --show-capture=no --disable-warnings
 
       - name: Auditar el entorno instalado (incluye las dependencias de MuadDib)
         run: |
