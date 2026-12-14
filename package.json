@@ -30,9 +30,9 @@
     "postcss": "^8.4.35",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.2.2",
-    "vite": "^5.1.4"
+    "vite": "~6.4.6"
   },
   "allowScripts": {
-    "esbuild@0.21.5": true
+    "esbuild@0.25.12": true
   }
 }

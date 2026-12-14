@@ -6,6 +6,7 @@
 # FILTRO ESTRICTO: Máximo 14 días de antigüedad para garantizar cero desinformación.
 # ===================================================
 import logging
+import threading
 import time
 import re
 import urllib.request
@@ -20,6 +21,10 @@ logger = logging.getLogger(__name__)
 # Caché en memoria
 _CACHE_TIMESTAMP: float = 0.0
 _CACHE_DURATION_SECONDS: float = 600.0  # 10 minutos
+# Un resultado vacío o fallido también se recuerda (menos tiempo): si no, cada
+# pedido repite la espera de hasta 6 s contra el feed caído.
+_CACHE_VACIA_SECONDS: float = 60.0
+_LOCK = threading.Lock()
 _CACHED_NEWS: List[Dict[str, Any]] = []
 
 MAX_AGE_DAYS: float = 14.0  # NINGUNA noticia mayor a 14 días ingresará al feed
@@ -90,10 +95,17 @@ def _format_time_ago(dt: datetime, now: datetime) -> tuple[str, str]:
 
 def fetch_live_cali_news() -> List[Dict[str, Any]]:
     """Consulta y devuelve las noticias más frescas y recientes de Cali (< 14 días), ordenadas por fecha."""
+    # Un solo pedido al feed a la vez: los demás esperan y toman la caché.
+    with _LOCK:
+        return _noticias_cacheadas_o_nuevas()
+
+
+def _noticias_cacheadas_o_nuevas() -> List[Dict[str, Any]]:
     global _CACHE_TIMESTAMP, _CACHED_NEWS
 
     now = time.time()
-    if _CACHED_NEWS and (now - _CACHE_TIMESTAMP < _CACHE_DURATION_SECONDS):
+    duracion = _CACHE_DURATION_SECONDS if _CACHED_NEWS else _CACHE_VACIA_SECONDS
+    if now - _CACHE_TIMESTAMP < duracion:
         return _CACHED_NEWS
 
     now_dt = datetime.now(timezone.utc)

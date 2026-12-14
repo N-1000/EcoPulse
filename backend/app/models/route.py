@@ -1,7 +1,7 @@
 # pyrefly: ignore [missing-import]
 import math
 from pydantic import BaseModel, Field, field_validator, model_validator
-from typing import List, Dict, Optional
+from typing import List, Dict, Literal, Optional
 
 # Cobertura real de la red Tángara + parques curados (services/mock_data.py +
 # services/routing.py::CALI_PARKS), medida 2026-10-03 sobre 27 puntos reales:
@@ -32,22 +32,22 @@ def validar_coordenada(valor: List[float], campo: str) -> List[float]:
     devolvería una ruta real hacia un lugar que el usuario no pidió.
     """
     if len(valor) != 2:
-        raise CoordenadaInvalida(f"{campo} debe tener exactamente 2 elementos [lat, lng], recibió {len(valor)}")
+        raise CoordenadaInvalida(f"{campo} debe tener exactamente 2 elementos [lat, lng]")
 
     lat, lng = valor
     for nombre, v in (("latitud", lat), ("longitud", lng)):
         if not math.isfinite(v):
-            raise CoordenadaInvalida(f"{campo}: {nombre} no puede ser NaN ni infinito (recibió {v!r})")
+            raise CoordenadaInvalida(f"{campo}: {nombre} tiene que ser un número finito")
 
     if not (-90.0 <= lat <= 90.0):
-        raise CoordenadaInvalida(f"{campo}: latitud fuera de rango global [-90, 90]: {lat}")
+        raise CoordenadaInvalida(f"{campo}: latitud fuera de rango global [-90, 90]")
     if not (-180.0 <= lng <= 180.0):
-        raise CoordenadaInvalida(f"{campo}: longitud fuera de rango global [-180, 180]: {lng}")
+        raise CoordenadaInvalida(f"{campo}: longitud fuera de rango global [-180, 180]")
 
     if not (CALI_LAT_RANGE[0] <= lat <= CALI_LAT_RANGE[1] and CALI_LNG_RANGE[0] <= lng <= CALI_LNG_RANGE[1]):
         raise CoordenadaInvalida(
             f"{campo}: fuera de la cobertura real de Cali/Tángara "
-            f"(lat {CALI_LAT_RANGE}, lng {CALI_LNG_RANGE}), recibió [{lat}, {lng}]"
+            f"(lat {CALI_LAT_RANGE}, lng {CALI_LNG_RANGE})"
         )
     return valor
 
@@ -57,9 +57,10 @@ class RouteRequest(BaseModel):
     # transport_mode): rechaza "3.45" (string numérico) y True/False
     # (bool -- subclase de int en Python, Pydantic en modo laxo lo
     # coerciona a float sin avisar) en vez de colarlos como coordenada válida.
-    start: List[float] = Field(strict=True)  # [lat, lng]
-    end: List[float] = Field(strict=True)    # [lat, lng]
-    transport_mode: str  # 'walk', 'bike', etc.
+    start: List[float] = Field(strict=True, max_length=2)  # [lat, lng]
+    end: List[float] = Field(strict=True, max_length=2)    # [lat, lng]
+    # Los mismos valores que TransportMode en src/types/index.ts.
+    transport_mode: Literal["walk", "bike", "skates", "skateboard", "escooter"]
 
     @field_validator("start", "end")
     @classmethod

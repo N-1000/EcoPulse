@@ -1,0 +1,70 @@
+name: Demo en GitHub Pages
+
+# Publica el frontend apuntando al backend de demostración (VM de Oracle,
+# MuadDib sin LLM; ver deploy/oracle/). La URL del backend vive en la variable
+# de repo DEMO_API_URL (Settings -> Secrets and variables -> Actions -> Variables).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Verificar que la URL del backend esté configurada
+        env:
+          DEMO_API_URL: ${{ vars.DEMO_API_URL }}
+        run: |
+          if [ -z "$DEMO_API_URL" ]; then
+            echo "::error::Falta la variable de repo DEMO_API_URL (URL del backend, p. ej. https://demo.tu-dominio.com)"
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Build
+        env:
+          VITE_API_URL: ${{ vars.DEMO_API_URL }}
+          VITE_BASE: /EcoPulse/
+          # Bloque "Prueba esto" del chat. A la par de EXPONER_TRAZA_MUADDIB=true
+          # del backend (deploy/oracle/app.env.example).
+          VITE_MOSTRAR_TRAZA: 'true'
+        run: npm run build
+
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

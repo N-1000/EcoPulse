@@ -8,6 +8,10 @@ from app.services.clickhouse_nodes import obtener_nodos_actuales
 
 router = APIRouter(prefix="/api/routing", tags=["ruteo"])
 
+# Entre todas las IP: OSRM y Overpass son gratuitos y bloquean por la IP del
+# servidor, no por la del visitante. Pasado el tope, la web traza en local.
+LIMITE_RUTA_GLOBAL = "60/minute"
+
 @router.get("/green-zones")
 async def get_green_zones():
     """Lista de parques y áreas verdes curadas de Cali."""
@@ -32,7 +36,10 @@ def get_best_destination(lat: float, lng: float):
     dest = select_best_destination([lat, lng], nodes)
     return dest
 
+# El tope global va arriba a propósito: slowapi comprueba primero el decorador
+# más cercano a la función, así que quien ya pasó su límite no gasta el de todos.
 @router.post("/healthy-route", response_model=RouteResult)
+@limiter.shared_limit(LIMITE_RUTA_GLOBAL, scope="ruta-saludable-global", key_func=lambda: "global")
 @limiter.limit("10/minute")
 async def post_healthy_route(request: Request, req: RouteRequest) -> Dict[str, Any]:
     """

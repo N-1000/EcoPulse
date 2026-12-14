@@ -5,10 +5,9 @@
 // Calibrado con los 65.4M+ de registros reales de la Red Tángara en ClickHouse.
 // Multi-sensor spaghetti chart: series por estación individual en tiempo real.
 // ===================================================
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { Radio, TrendingDown, TrendingUp, Sparkles } from 'lucide-react';
-import { fetch24hTrends, fetchSeriePorSensor, type SeriePorSensorData } from '../../services/api';
-import { useAirQuality } from '../../hooks/useAirQuality';
+import { fetch24hTrends, fetchSeriePorSensor, type SeriePorSensorData, type TrendData } from '../../services/api';
 import { icaFromPm25 } from '../../utils/airQuality';
 
 
@@ -36,19 +35,16 @@ const TendenciaSemana = () => {
   const [selectedRange, setSelectedRange] = useState<RangeOption>('24h');
   const [hover, setHover] = useState<{ x: number; y: number; vGreen: number; vBlue: number; label: string } | null>(null);
   const [hoveredSensorId, setHoveredSensorId] = useState<string | null>(null);
-  const [fetchedTrend, setFetchedTrend] = useState<any | null>(null);
+  // Se guarda junto al rango pedido: al cambiar de pestaña no se muestra la serie de otra métrica.
+  const [fetched, setFetched] = useState<{ range: RangeOption; data: TrendData | null } | null>(null);
   const [sensorSerie, setSensorSerie] = useState<SeriePorSensorData | null>(null);
   const refreshRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  const { metrics } = useAirQuality();
 
   // Fetch de la tendencia agregada (ICA, PM2.5, CO2)
   useEffect(() => {
     let active = true;
     fetch24hTrends(selectedRange).then(res => {
-      if (active && res && res.green && res.green.length > 0) {
-        setFetchedTrend(res);
-      }
+      if (active) setFetched({ range: selectedRange, data: res });
     });
     return () => { active = false; };
   }, [selectedRange]);
@@ -65,7 +61,7 @@ const TendenciaSemana = () => {
     }
     const load = () => {
       fetchSeriePorSensor().then(res => {
-        if (res && res.sensors && res.sensors.length > 0) setSensorSerie(res);
+        setSensorSerie(res);
       });
     };
     load();
@@ -73,75 +69,22 @@ const TendenciaSemana = () => {
     return () => { if (refreshRef.current) clearInterval(refreshRef.current); };
   }, [selectedRange]);
 
+  const isLoading = fetched?.range !== selectedRange;
+
+  // null = sin datos reales para este rango: no se dibuja ninguna curva.
   const currentData = useMemo(() => {
-    if (fetchedTrend && fetchedTrend.green && fetchedTrend.green.length > 0) {
-      const g: number[] = fetchedTrend.green;
-      const b: number[] = fetchedTrend.blue || g.map(() => 50);
-      const maxVal = Math.max(...g, ...b, selectedRange === '24h' ? 55 : selectedRange === 'pm25' ? 25 : 450);
-      return {
-        unit: fetchedTrend.unit || (selectedRange === '24h' ? 'ICA' : selectedRange === 'pm25' ? 'µg/m³' : 'ppm'),
-        green: g,
-        blue: b,
-        refLabel: fetchedTrend.refLabel || (selectedRange === '24h' ? 'Límite Buena (ICA 50)' : selectedRange === 'pm25' ? 'Guía OMS (15 µg/m³)' : 'Línea Base (420 ppm)'),
-        max: maxVal,
-        labels: fetchedTrend.labels,
-      };
-    }
-
-    // Fallback cronológico dinámico calibrado según la hora actual en Cali
-    const currentH = new Date().getHours();
-    const dynamicLabels: string[] = [];
-    for (let step = 11; step >= 0; step--) {
-      if (step === 0) {
-        dynamicLabels.push('Ahora');
-      } else {
-        const h = (currentH - (step * 2) + 48) % 24;
-        const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h;
-        const ampm = h < 12 ? 'AM' : 'PM';
-        dynamicLabels.push(`${h12}:00 ${ampm}`);
-      }
-    }
-    const labels = dynamicLabels;
-
-    if (selectedRange === 'pm25') {
-      const g = [4.0, 3.8, 6.3, 7.5, 9.7, 8.2, 9.0, 6.8, 5.8, 7.5, 7.1, metrics.contaminants.find(c => c.id === 'pm25')?.value || 5.0];
-      const b = g.map(() => 15.0);
-      return {
-        unit: 'µg/m³',
-        green: g,
-        blue: b,
-        refLabel: 'Guía OMS (15 µg/m³)',
-        max: 25.0,
-        labels,
-      };
-    }
-
-    if (selectedRange === 'co2') {
-      const g = [287, 289, 307, 310, 326, 326, 334, 294, 283, 272, 273, metrics.contaminants.find(c => c.id === 'co2')?.value || 300];
-      const b = g.map(() => 420.0);
-      return {
-        unit: 'ppm',
-        green: g,
-        blue: b,
-        refLabel: 'Línea Base (420 ppm)',
-        max: 450.0,
-        labels,
-      };
-    }
-
-    // 24h ICA
-    const liveIca = metrics.icaGeneral || 21;
-    const g = [17, 16, 26, 31, 40, 34, 38, 28, 24, 31, 30, liveIca];
-    const b = g.map(() => 50.0);
+    const trend = fetched?.range === selectedRange ? fetched.data : null;
+    if (!trend || trend.green.length === 0) return null;
+    const axisFloor = selectedRange === '24h' ? 55 : selectedRange === 'pm25' ? 25 : 450;
     return {
-      unit: 'ICA',
-      green: g,
-      blue: b,
-      refLabel: 'Límite Buena (ICA 50)',
-      max: 55.0,
-      labels,
+      unit: trend.unit,
+      green: trend.green,
+      blue: trend.blue,
+      refLabel: trend.refLabel,
+      max: Math.max(...trend.green, ...trend.blue, axisFloor),
+      labels: trend.labels,
     };
-  }, [fetchedTrend, selectedRange, metrics]);
+  }, [fetched, selectedRange]);
 
   // Spaghetti lines por estación individual. get_serie_por_sensor solo trae
   // PM2.5 real por sensor (no hay equivalente en el backend para ICA ni
@@ -178,6 +121,57 @@ const TendenciaSemana = () => {
       value: lastPoint?.v,
     };
   }, [hoveredSensorId, multiSensorLines]);
+
+  const header = (
+    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div className="flex items-center gap-2.5">
+        <div className="w-8 h-8 rounded-xl bg-[#2D6A4F]/10 text-[#2D6A4F] flex items-center justify-center">
+          <Sparkles size={16} />
+        </div>
+        <div>
+          <h3 className="text-sm font-extrabold text-[#1A1A18] tracking-tight">
+            Evolución Atmosférica
+          </h3>
+          <p className="text-[11px] text-[#6B6B67] font-medium">Ciclo dinámico de las últimas 24 horas</p>
+        </div>
+      </div>
+
+      {/* Selector de Píldoras */}
+      <div className="flex items-center bg-[#F2E8D5] p-1 rounded-xl border border-[#DDD5C4]/70">
+        {METRIC_TABS.map(tab => (
+          <button
+            key={tab.id}
+            onClick={() => setSelectedRange(tab.id)}
+            className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+              selectedRange === tab.id
+                ? 'bg-white text-[#2D6A4F] shadow-sm'
+                : 'text-[#6B6B67] hover:text-[#1A1A18]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  if (!currentData) {
+    return (
+      <div className="w-full h-full bg-white rounded-3xl p-6 sm:p-8 border border-[#DDD5C4] shadow-sm flex flex-col">
+        {header}
+        {isLoading ? (
+          <div className="flex-1 min-h-[210px] rounded-2xl bg-[#FAF7F2] border border-[#E8E0D0] animate-pulse" />
+        ) : (
+          <div className="flex-1 min-h-[210px] rounded-2xl bg-[#FAF7F2] border border-[#E8E0D0] flex flex-col items-center justify-center text-center px-6">
+            <span className="text-sm font-extrabold text-[#6B6B67]">Sin datos</span>
+            <span className="text-[11px] text-[#8C8C86] font-medium mt-1">
+              No hay datos en vivo disponibles de las últimas 24 horas.
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const xLabels = currentData.labels;
   const currentVal = currentData.green[currentData.green.length - 1];
@@ -216,7 +210,7 @@ const TendenciaSemana = () => {
   const liveX = toX(lastIdx);
   const liveY = toY(currentData.green[lastIdx], max);
 
-  const handleMouseMove = useCallback((e: React.MouseEvent<SVGSVGElement>) => {
+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const rawX = ((e.clientX - rect.left) / rect.width) * svgW;
     const relX = rawX - padX;
@@ -229,43 +223,14 @@ const TendenciaSemana = () => {
       vBlue:  currentData.blue[i],
       label:  xLabels[i],
     });
-  }, [currentData, max, xLabels, chartW]);
+  };
 
   return (
     <div className="w-full h-full bg-white rounded-3xl p-6 sm:p-8 border border-[#DDD5C4] shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
       
       {/* ── Encabezado Principal con Tabs y Badge ── */}
       <div>
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-xl bg-[#2D6A4F]/10 text-[#2D6A4F] flex items-center justify-center">
-              <Sparkles size={16} />
-            </div>
-            <div>
-              <h3 className="text-sm font-extrabold text-[#1A1A18] tracking-tight">
-                Evolución Atmosférica
-              </h3>
-              <p className="text-[11px] text-[#6B6B67] font-medium">Ciclo dinámico de las últimas 24 horas</p>
-            </div>
-          </div>
-
-          {/* Selector de Píldoras */}
-          <div className="flex items-center bg-[#F2E8D5] p-1 rounded-xl border border-[#DDD5C4]/70">
-            {METRIC_TABS.map(tab => (
-              <button
-                key={tab.id}
-                onClick={() => setSelectedRange(tab.id)}
-                className={`px-3 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                  selectedRange === tab.id
-                    ? 'bg-white text-[#2D6A4F] shadow-sm'
-                    : 'text-[#6B6B67] hover:text-[#1A1A18]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        {header}
 
         {/* ── KPIs Grandes de Resumen ── */}
         <div className="grid grid-cols-3 gap-3 p-3.5 bg-[#FAF7F2] rounded-2xl border border-[#E8E0D0] mb-5">

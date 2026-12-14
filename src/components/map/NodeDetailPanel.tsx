@@ -44,12 +44,19 @@ const NodeForecastRows = ({ node }: { node: TangaraNode }) => {
           const dateStr = daily.time[offset];
           const d = dateStr ? new Date(dateStr) : null;
           const dayLabel = offset === 1 ? 'Mañana' : d ? DAYS_OF_WEEK[d.getDay()] : `+${offset}d`;
-          const factors = {
-            rainProbMax: daily.precipitation_probability_max[offset] ?? 45,
-            windSpeedMax: daily.wind_speed_10m_max[offset] ?? 11,
-            uvIndexMax: daily.uv_index_max[offset] ?? 7.5,
-          };
-          const projected = projectIca(baseIca, factors, offset);
+          const rainProbMax = daily.precipitation_probability_max[offset];
+          const windSpeedMax = daily.wind_speed_10m_max[offset];
+          const uvIndexMax = daily.uv_index_max[offset];
+          // Sin alguno de los tres no hay proyección para ese día.
+          if (rainProbMax == null || windSpeedMax == null || uvIndexMax == null) {
+            return (
+              <div key={offset} className="flex items-center justify-between text-[10px]">
+                <span className="font-bold text-gray-500 w-16">{dayLabel}</span>
+                <span className="font-semibold text-gray-400">Sin datos</span>
+              </div>
+            );
+          }
+          const projected = projectIca(baseIca, { rainProbMax, windSpeedMax, uvIndexMax }, offset);
           const level = getIcaLevel(projected);
           return (
             <div key={offset} className="flex items-center justify-between text-[10px]">
@@ -131,6 +138,11 @@ export const NodeDetailPanel = ({ cluster, onClose, onStartHealthyRoute }: NodeD
   };
 
   const nodeSerie = historyData?.sensors.find(s => s.id === node.id) ?? null;
+  const sinHistorico = historyData !== null && historyData.sensors.length === 0;
+  const refValue = historyData?.refValue ?? null;
+  const refLabel = historyData?.refLabel ?? null;
+  const referencia =
+    historyData && refValue !== null && refLabel !== null ? { refValue, refLabel, unit: historyData.unit } : null;
 
   const statusInfo: Record<TangaraNode['status'], { label: string; dot: string }> = {
     activo:      { label: 'Activo',         dot: '#22C55E' },
@@ -151,6 +163,7 @@ export const NodeDetailPanel = ({ cluster, onClose, onStartHealthyRoute }: NodeD
   const levelLabel = node.measurements.level == null ? 'Sin dato' : (levelLabels[node.measurements.level] ?? node.measurements.level);
 
   const lastUpdate = (() => {
+    if (!node.lastUpdate) return 'Sin datos';
     try {
       const d = new Date(node.lastUpdate);
       if (isNaN(d.getTime())) return 'Sin datos';
@@ -333,18 +346,18 @@ export const NodeDetailPanel = ({ cluster, onClose, onStartHealthyRoute }: NodeD
               No se pudo cargar el histórico. Intentá de nuevo más tarde.
             </div>
           )}
-          {historyStatus === 'loaded' && !nodeSerie && (
+          {historyStatus === 'loaded' && sinHistorico && (
+            <div className="text-[10px] text-gray-400 text-center py-3">
+              Sin datos en vivo: no hay histórico de las últimas 24h.
+            </div>
+          )}
+          {historyStatus === 'loaded' && !sinHistorico && !nodeSerie && (
             <div className="text-[10px] text-gray-400 text-center py-3">
               Este nodo no tuvo suficientes lecturas en las últimas 24h para mostrar histórico.
             </div>
           )}
-          {historyStatus === 'loaded' && nodeSerie && historyData && (
-            <HistorySparkline
-              serie={nodeSerie}
-              refValue={historyData.refValue}
-              refLabel={historyData.refLabel}
-              unit={historyData.unit}
-            />
+          {historyStatus === 'loaded' && nodeSerie && referencia && (
+            <HistorySparkline serie={nodeSerie} {...referencia} />
           )}
         </div>
       )}

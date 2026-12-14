@@ -7,8 +7,8 @@ import { useState, useMemo, useEffect } from 'react';
 import { Clock, Sun, Moon, Wind, Car, Sparkles, Activity, Baby, Home } from 'lucide-react';
 import { useNodes } from '../../hooks/useNodes';
 import { calculateNodeMetrics } from '../../utils/nodeMetrics';
-import { getIcaLevel } from '../../utils/airQuality';
-import { fetchHourlyPattern, type HourlyPatternPoint } from '../../services/api';
+import { getIcaLevel, SIN_DATO_GRIS } from '../../utils/airQuality';
+import { fetchHourlyPattern, type HourlyPattern } from '../../services/api';
 
 interface TimeSlot {
   id: string;
@@ -169,19 +169,26 @@ const DAILY_SLOTS: TimeSlot[] = [
   },
 ];
 
+/** "2026-09-20" -> "20 de septiembre de 2026". Con hora local para que no retroceda un día en Cali. */
+const fechaLarga = (iso: string): string =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' });
+
 const HeatmapHoras = () => {
   const { nodes } = useNodes();
   const metrics = useMemo(() => calculateNodeMetrics(nodes), [nodes]);
-  const currentIca = metrics.icaGeneral || 35;
+  const currentIca = metrics.icaGeneral;
   const currentHour = new Date().getHours();
 
   // Promedio real de PM2.5/ICA por hora del día, calculado por el backend
   // sobre todo el histórico de la red Tángara (ver hallazgo 2026-09-20:
   // reemplaza el baseIca hardcodeado que no estaba calibrado contra nada).
-  const [hourlyPattern, setHourlyPattern] = useState<HourlyPatternPoint[]>([]);
+  const [pattern, setPattern] = useState<HourlyPattern | null>(null);
   useEffect(() => {
-    fetchHourlyPattern().then(setHourlyPattern);
+    fetchHourlyPattern().then(setPattern);
   }, []);
+  const hourlyPattern = pattern?.hours ?? [];
+  const snapshotDate = pattern?.source === 'foto' ? pattern.snapshotDate : null;
+  const fechaFoto = snapshotDate ? fechaLarga(snapshotDate) : null;
 
   // Franja horaria activa en el reloj real
   const currentSlotIndex = DAILY_SLOTS.findIndex(
@@ -206,7 +213,7 @@ const HeatmapHoras = () => {
   };
 
   const slotIca = getSlotIca(selectedSlot);
-  const slotLevel = getIcaLevel(slotIca);
+  const slotLevel = slotIca == null ? null : getIcaLevel(slotIca);
   const IconComponent = selectedSlot.icon;
   const livePm25 = metrics.contaminants.find(c => c.id === 'pm25')?.value;
 
@@ -235,6 +242,12 @@ const HeatmapHoras = () => {
         </div>
       </div>
 
+      {fechaFoto && (
+        <p role="note" className="mb-4 text-xs sm:text-sm font-semibold text-amber-900 bg-amber-100 border border-amber-200 rounded-2xl px-4 py-2.5">
+          Las estimaciones por franja son datos históricos al {fechaFoto}, no en vivo.
+        </p>
+      )}
+
       {/* ── Selector de Franjas Horarias (12h AM/PM) ── */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-8">
         {DAILY_SLOTS.map(slot => {
@@ -242,7 +255,7 @@ const HeatmapHoras = () => {
           const isNow = slot.id === activeCurrentId;
           const SlotIcon = slot.icon;
           const estimatedIca = getSlotIca(slot);
-          const estLevel = getIcaLevel(estimatedIca);
+          const estLevel = estimatedIca == null ? null : getIcaLevel(estimatedIca);
 
           return (
             <button
@@ -283,9 +296,9 @@ const HeatmapHoras = () => {
                 </span>
                 <span
                   className="text-sm font-black"
-                  style={{ color: isSelected ? '#FFFFFF' : estLevel.color }}
+                  style={{ color: isSelected ? '#FFFFFF' : estLevel?.color ?? SIN_DATO_GRIS }}
                 >
-                  {estimatedIca} · {estLevel.label}
+                  {estLevel ? `${estimatedIca} · ${estLevel.label}` : 'Sin datos'}
                 </span>
               </div>
             </button>
@@ -326,8 +339,10 @@ const HeatmapHoras = () => {
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#8C8C86] block">
                 Nivel Previsto
               </span>
-              <span className="text-2xl font-black" style={{ color: slotLevel.color }}>
-                ICA {slotIca} <span className="text-base font-bold">({slotLevel.label})</span>
+              <span className="text-2xl font-black" style={{ color: slotLevel?.color ?? SIN_DATO_GRIS }}>
+                {slotLevel ? (
+                  <>ICA {slotIca} <span className="text-base font-bold">({slotLevel.label})</span></>
+                ) : 'Sin datos'}
               </span>
             </div>
             <div className="hidden sm:block border-l border-[#F2E8D5] pl-6">
@@ -410,7 +425,13 @@ const HeatmapHoras = () => {
         {/* Nota Metodológica de Integridad */}
         <div className="mt-6 pt-4 border-t border-[#F2E8D5] flex items-center justify-between text-[11px] text-[#8C8C86]">
           <span>
-            🔬 Promedio real por hora calculado sobre <strong>65M+ lecturas históricas</strong> de la red Tángara en ClickHouse.
+            {pattern == null ? (
+              'Sin datos del patrón horario.'
+            ) : fechaFoto ? (
+              <>🔬 Foto del {fechaFoto}: promedio por hora sobre <strong>65M+ lecturas históricas</strong> de la red Tángara. No es una consulta en vivo.</>
+            ) : (
+              <>🔬 Promedio real por hora calculado sobre <strong>65M+ lecturas históricas</strong> de la red Tángara en ClickHouse.</>
+            )}
           </span>
           <span className="hidden sm:inline font-semibold text-[#2D6A4F]">
             Norma EPA & MinAmbiente Res. 2254

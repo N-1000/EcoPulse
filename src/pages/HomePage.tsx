@@ -32,10 +32,10 @@ interface HomePageProps {
 const HomePage = ({ onOpenChat }: HomePageProps) => {
   const { metrics } = useAirQuality();
   const ica = metrics.icaGeneral;
-  const isGood = ica <= 50;
-  const isModerate = ica > 50 && ica <= 100;
+  const isGood = ica != null && ica <= 50;
+  const isModerate = ica != null && ica > 50 && ica <= 100;
 
-  const lifestyleCards = [
+  const adviceCards = [
     {
       icon: Activity,
       title: 'Deporte y Ciclismo',
@@ -63,11 +63,23 @@ const HomePage = ({ onOpenChat }: HomePageProps) => {
         : 'Ventila en horarios de menor flujo vehicular.',
       badgeColor: 'bg-emerald-100 text-emerald-800',
     },
+  ];
+
+  // Sin ICA no hay recomendación: ni "óptimas" ni "reducir", solo que faltan datos.
+  const lifestyleCards = [
+    ...(ica == null
+      ? adviceCards.map(card => ({
+          ...card,
+          status: 'Sin datos',
+          detail: 'No hay lecturas en vivo del aire para recomendar.',
+          badgeColor: 'bg-gray-100 text-gray-600',
+        }))
+      : adviceCards),
     {
       icon: TreePine,
       title: 'Pulmones Verdes',
       status: 'Farallones y Pance',
-      detail: 'Los corredores ambientales del sur y oeste de Cali registran la mayor pureza y frescura.',
+      detail: 'Los corredores ambientales del sur y oeste de Cali son una buena opción para salir a la naturaleza.',
       badgeColor: 'bg-teal-100 text-teal-800',
     },
   ];
@@ -78,19 +90,19 @@ const HomePage = ({ onOpenChat }: HomePageProps) => {
       {/* ── HERO EDITORIAL INMERSIVO ── */}
       <HeroBanner onExploreMap={() => scrollToSection('sec-mapa')} onOpenChat={onOpenChat} />
 
-      {/* ── 1. DATOS EN VIVO & DIAGNÓSTICO CIUDADANO ── */}
+      {/* ── 1. DATOS DE LA RED & DIAGNÓSTICO CIUDADANO ── */}
       <section id="sec-datos" className="w-full max-w-[1380px] mx-auto px-4 sm:px-6 py-24 border-t border-[#DDD5C4]/60">
         
         {/* Encabezado Editorial */}
         <ScrollReveal direction="down">
           <div className="text-center max-w-2xl mx-auto mb-16">
             <span className="text-xs font-bold uppercase tracking-[0.2em] text-[#2D6A4F] bg-[#2D6A4F]/10 px-3.5 py-1 rounded-full inline-block mb-3">
-              Métricas en Tiempo Real
+              Métricas del Aire
             </span>
             <h2
               className="font-display text-3xl sm:text-4xl md:text-5xl font-bold text-[#1A1A18] tracking-tight mb-4"
             >
-              El pulso del aire, minuto a minuto.
+              El pulso del aire en Cali.
             </h2>
             <p className="text-sm sm:text-base text-[#6B6B67] leading-relaxed">
               Nuestra red captura micropartículas finas, gases y variables bioclimáticas para darte un panorama exacto de la atmósfera en Cali.
@@ -176,7 +188,7 @@ const HomePage = ({ onOpenChat }: HomePageProps) => {
                 </h2>
 
                 <p className="text-sm sm:text-base text-[#A8C5B0] leading-relaxed mb-8 max-w-xl">
-                  Nuestro algoritmo inteligente evalúa los sensores en tiempo real para calcular rutas peatonales y ciclistas con hasta un <strong className="text-white font-semibold">34% menos de exposición</strong> a contaminantes.
+                  Traza en el mapa una ruta a pie o en bicicleta y consulta su distancia, el tiempo estimado y las zonas verdes del trayecto. Cuando hay lecturas en vivo de los sensores, muestra también el ICA promedio del recorrido.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-4">
@@ -196,17 +208,10 @@ const HomePage = ({ onOpenChat }: HomePageProps) => {
 
             {/* Tarjetas de Beneficios */}
             <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
-              <ScrollReveal direction="left" delay={50}>
-                <div className="p-5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
-                  <div className="text-2xl font-bold text-white mb-1">22 Comunas</div>
-                  <div className="text-xs text-[#A8C5B0]">Malla de datos continua e integrada con la red pública.</div>
-                </div>
-              </ScrollReveal>
-
               <ScrollReveal direction="left" delay={150}>
                 <div className="p-5 rounded-2xl bg-white/5 border border-white/10 hover:bg-white/10 transition-colors">
-                  <div className="text-2xl font-bold text-emerald-400 mb-1">&lt; 15 min</div>
-                  <div className="text-xs text-[#A8C5B0]">Frecuencia de sincronización directa de los dispositivos físicos.</div>
+                  <div className="text-2xl font-bold text-emerald-400 mb-1">Red Tángara</div>
+                  <div className="text-xs text-[#A8C5B0]">Sensores de la red Tángara en Cali.</div>
                 </div>
               </ScrollReveal>
 

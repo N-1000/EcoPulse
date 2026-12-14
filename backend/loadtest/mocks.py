@@ -10,9 +10,8 @@
 #
 # Filosofía: mockear en el borde de red más bajo posible (el cliente
 # HTTP/DB), no reescribir la lógica de negocio -- así los fallbacks
-# reales y ya probados de cada servicio (_fallback_monthly_historical,
-# _fallback_24h_trends, etc.) son los que se ejercitan, en vez de
-# inventar datos de mentira nuevos acá.
+# reales y ya probados de cada servicio para el caso sin datos son los que
+# se ejercitan, en vez de inventar datos de mentira nuevos acá.
 # ===================================================
 import asyncio
 import random
@@ -24,9 +23,8 @@ from typing import Any
 # ──────────────────────────────────────────────────────────────
 # 1. ClickHouse -- ~300ms, ver criterio aprobado.
 # Se mockea get_client(): tanto ping() como query_rows() pasan por ahí.
-# Siempre "sin filas" -> cada función real cae en su propio fallback
-# realista ya escrito (esto SOLO prueba concurrencia/latencia, no
-# corrección de datos).
+# Siempre "sin filas" -> cada función real responde por su camino sin datos
+# (esto SOLO prueba concurrencia/latencia, no corrección de datos).
 # ──────────────────────────────────────────────────────────────
 class _FakeClickHouseClient:
     def query(self, sql: str, parameters: dict | None = None):

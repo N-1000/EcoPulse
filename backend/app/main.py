@@ -6,6 +6,7 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from slowapi.errors import RateLimitExceeded
@@ -18,6 +19,21 @@ from app.muaddib_client.loader import iniciar_router
 from app.routers import meta, nodes, routing, air_quality, chat, news
 
 logger = logging.getLogger(__name__)
+
+# La validación corre antes del límite por IP: sin tope, un cuerpo de 60 KB
+# devolvía megabytes de errores.
+MAX_ERRORES = 10
+
+
+def _sin_query_string(record: logging.LogRecord) -> bool:
+    """El log de acceso ya lleva la IP: sin esto llevaba además las coordenadas pedidas."""
+    if isinstance(record.args, tuple) and len(record.args) == 5:
+        cliente, metodo, ruta, version, estado = record.args
+        record.args = (cliente, metodo, str(ruta).split("?", 1)[0], version, estado)
+    return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_sin_query_string)
 
 
 @asynccontextmanager
@@ -37,8 +53,17 @@ async def lifespan(app: FastAPI):
     yield
 
 
+settings = get_settings()
+
+# /docs, /redoc y /openapi.json son un mapa de la API: mismo interruptor que los
+# demás endpoints de desarrollo. El healthcheck del deploy usa /health/ready.
+_documentar = settings.enable_dev_endpoints
+
 app = FastAPI(
     title="EcoPulse API",
+    docs_url="/docs" if _documentar else None,
+    redoc_url="/redoc" if _documentar else None,
+    openapi_url="/openapi.json" if _documentar else None,
     description="Backend de Inteligencia Ambiental Urbana. Consume la capa Silver "
     "(tangara_plata) para sensores en vivo y la capa Oro (tangara_oro) para analíticas.",
     version="0.1.0",
@@ -48,9 +73,18 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 
-app.include_router(chat.router)
 
-settings = get_settings()
+@app.exception_handler(RequestValidationError)
+async def _entrada_invalida(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    """422 con dónde y por qué, sin `input` ni `ctx`.
+
+    El handler por defecto devuelve el valor recibido; con NaN o un sustituto
+    suelto (\ud800) no se puede serializar y la respuesta salía como 500.
+    """
+    errores = [{"type": e["type"], "loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()[:MAX_ERRORES]]
+    return JSONResponse(status_code=422, content={"detail": errores})
+
+app.include_router(chat.router)
 
 app.add_middleware(
     CORSMiddleware,

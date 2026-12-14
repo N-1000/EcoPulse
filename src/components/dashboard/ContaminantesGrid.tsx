@@ -1,21 +1,7 @@
 import { useAirQuality } from '../../hooks/useAirQuality';
 import { useCurrentWeather } from '../../hooks/useCurrentWeather';
+import { useDataMode } from '../../hooks/useNodes';
 import { ScrollReveal } from '../common/ScrollReveal';
-
-const WavyTrend = ({ trend, color }: { trend: 'up' | 'down' | 'stable'; color: string }) => {
-  const paths: Record<string, { wave: string; arrow: string }> = {
-    up:     { wave: "M2 11 Q10 13 18 7 T30 4", arrow: "M25 3 L31 4 L29 9" },
-    down:   { wave: "M2 3 Q10 1 18 7 T30 10", arrow: "M25 11 L31 10 L29 5" },
-    stable: { wave: "M2 7 Q10 6 18 7 T30 7",  arrow: "M27 4 L33 7 L27 10" },
-  };
-  const { wave, arrow } = paths[trend] ?? paths.stable;
-  return (
-    <svg width="36" height="14" viewBox="0 0 36 14" fill="none" className="flex-shrink-0">
-      <path d={wave} stroke={color} strokeWidth="2" strokeLinecap="round" />
-      <path d={arrow} stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-};
 
 // Barra de escala horizontal -- reemplaza al gauge circular anterior (52px,
 // ilegible a simple vista). Comunica de un vistazo dónde cae el valor
@@ -39,17 +25,22 @@ const ContaminantesGrid = () => {
 
   const getMetricVal = (id: string) => {
     const found = metrics.contaminants?.find(c => c.id === id);
-    return found ? found.value : 0;
+    return found?.value ?? null;
   };
 
-  const formattedUpdate = metrics.updatedAt
-    ? new Date(metrics.updatedAt).toLocaleString('es-CO', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })
+  // Hora de la última lectura real de la red. Solo se anuncia si hay mediciones
+  // en vivo: `metrics.updatedAt` es la hora del cálculo, no la del dato.
+  const { sinDatosEnVivo, ultimaLectura } = useDataMode();
+  const hayLecturas = getMetricVal('pm25') != null || getMetricVal('co2') != null;
+  const formattedUpdate = !sinDatosEnVivo && hayLecturas && ultimaLectura
+    ? ultimaLectura.toLocaleString('es-CO', { hour: '2-digit', minute: '2-digit' })
     : '';
 
-  const getStatus = (id: string, val: number) => {
+  const getStatus = (id: string, val: number | null) => {
+    // Sin lectura no hay nivel ni recomendación.
+    const deOpenMeteo = id === 'tmp' || id === 'hum';
+    if (val == null) return { text: 'Sin datos', desc: deOpenMeteo ? 'Open-Meteo no entregó esta medición.' : 'No hay lecturas en vivo de esta medición.', tip: 'Sin datos para evaluarlo.', badgeColor: 'bg-gray-100 text-gray-600' };
+
     switch (id) {
       case 'pm25':
         if (val <= 12) return { text: 'Nivel Óptimo', desc: 'Material particulado fino que penetra en los pulmones.', tip: 'Excelente para actividades al aire libre.', badgeColor: 'bg-emerald-100 text-emerald-800' };
@@ -80,15 +71,15 @@ const ContaminantesGrid = () => {
   };
 
   const items = [
-    { id: 'pm25', name: 'PM2.5 (Partículas)', value: getMetricVal('pm25'), max: 50, unit: 'µg/m³', color: '#4A8C6F', trend: 'down' as const, direction: 'right' as const, delay: 0 },
-    { id: 'co2',  name: 'CO₂ (Dióxido)',   value: getMetricVal('co2'),  max: 1000, unit: 'ppm',   color: '#537A8C', trend: 'stable' as const, direction: 'down' as const, delay: 100 },
+    { id: 'pm25', name: 'PM2.5 (Partículas)', value: getMetricVal('pm25'), max: 50, unit: 'µg/m³', color: '#4A8C6F', direction: 'right' as const, delay: 0 },
+    { id: 'co2',  name: 'CO₂ (Dióxido)',   value: getMetricVal('co2'),  max: 1000, unit: 'ppm',   color: '#537A8C', direction: 'down' as const, delay: 100 },
     // Temperatura viene de Open-Meteo, no de los sensores Tangara: la mayoría
     // reporta autocalentamiento del gabinete (36-41°C), ver useCurrentWeather.
-    { id: 'tmp',  name: 'Temperatura',      value: weather.temperature ?? 0,  max: 45, unit: '°C',    color: '#D07C60', trend: 'up' as const, direction: 'up' as const, delay: 150 },
+    { id: 'tmp',  name: 'Temperatura',      value: weather.temperature,  max: 45, unit: '°C',    color: '#D07C60', direction: 'up' as const, delay: 150 },
     // Humedad viene de Open-Meteo, mismo motivo que la temperatura: el
     // autocalentamiento del gabinete también baja la humedad relativa
     // medida por los sensores Tangara.
-    { id: 'hum',  name: 'Humedad',          value: weather.humidity ?? 0,  max: 100, unit: '%',     color: '#4B6B7C', trend: 'stable' as const, direction: 'left' as const, delay: 200 },
+    { id: 'hum',  name: 'Humedad',          value: weather.humidity,  max: 100, unit: '%',     color: '#4B6B7C', direction: 'left' as const, delay: 200 },
   ];
 
 
@@ -144,15 +135,14 @@ const ContaminantesGrid = () => {
                   <span className="text-xs font-bold text-[#4A4A46] uppercase tracking-wide">
                     {item.name}
                   </span>
-                  <WavyTrend trend={item.trend} color={item.color} />
                 </div>
 
                 <div className="flex items-baseline gap-1.5">
-                  <span className="text-4xl font-extrabold text-[#1A1A18] tabular-nums leading-none">{item.value}</span>
+                  <span className="text-4xl font-extrabold text-[#1A1A18] tabular-nums leading-none">{item.value ?? '—'}</span>
                   <span className="text-sm font-semibold text-[#6B6B67]">{item.unit}</span>
                 </div>
 
-                <ScaleBar value={item.value} max={item.max} color={item.color} />
+                <ScaleBar value={item.value ?? 0} max={item.max} color={item.color} />
 
                 <span className={`self-start inline-block text-[9px] font-bold uppercase px-2 py-0.5 rounded-full ${status.badgeColor}`}>
                   {status.text}

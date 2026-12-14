@@ -4,9 +4,9 @@
 //
 // Endpoints del backend:
 //   GET  /api/nodes                          -> TangaraNode[]
-//   GET  /api/v1/air-quality/trends-24h      -> WeeklyTrend
+//   GET  /api/v1/air-quality/trends-24h      -> TrendData
 //   GET  /api/v1/air-quality/monthly-historical -> MonthRecord[]
-//   GET  /api/v1/air-quality/hourly-pattern     -> HourlyPatternPoint[]
+//   GET  /api/v1/air-quality/hourly-pattern     -> HourlyPattern
 //   GET  /api/routing/green-zones            -> park[]
 //   GET  /api/routing/best-destination       -> park
 //   POST /api/routing/healthy-route          -> RouteResult
@@ -14,8 +14,8 @@
 import type {
   AirQualityMetrics,
   TangaraNode,
-  WeeklyTrend,
   UIAction,
+  DecisionTrace,
 } from '../types';
 import { calculateNodeMetrics, EMPTY_METRICS } from '../utils/nodeMetrics';
 
@@ -47,19 +47,23 @@ export const fetchCurrentAirQuality = (): Promise<AirQualityMetrics> =>
     .catch(() => ({ ...EMPTY_METRICS, updatedAt: new Date() }));
 
 // --------------------------------------------------
-// Tendencia 24h / por métrica (vacío si backend no disponible)
+// Tendencia 24h / por métrica
+// Sin datos reales el backend responde con listas vacías y null; null aquí = no hubo respuesta.
 // --------------------------------------------------
-export const fetchWeeklyTrend = (): Promise<WeeklyTrend> =>
-  fetch(`${API_BASE_URL}/api/v1/air-quality/trends-24h?metric=24h`)
-    .then(r => { if (!r.ok) throw new Error(); return r.json() as Promise<WeeklyTrend>; })
-    .catch(() => {
-      console.warn('[EcoPulse] Backend no disponible — tendencia 24h vacía.');
-      return { points: [], average: 0, min: 0, max: 0 } as WeeklyTrend;
-    });
+export interface TrendData {
+  metric: string;
+  unit: string;
+  labels: string[];
+  green: number[];
+  blue: number[];
+  refValue: number | null;
+  refLabel: string | null;
+  max: number | null;
+}
 
-export const fetch24hTrends = (metric = '24h'): Promise<any> =>
+export const fetch24hTrends = (metric = '24h'): Promise<TrendData | null> =>
   fetch(`${API_BASE_URL}/api/v1/air-quality/trends-24h?metric=${metric}`)
-    .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+    .then(r => { if (!r.ok) throw new Error(); return r.json() as Promise<TrendData>; })
     .catch(() => {
       console.warn('[EcoPulse] Backend no disponible — sin tendencias 24h.');
       return null;
@@ -70,12 +74,20 @@ export const fetch24hTrends = (metric = '24h'): Promise<any> =>
 // --------------------------------------------------
 export interface HourlyPatternPoint { hour: number; avgPm25: number; avgIca: number; }
 
-export const fetchHourlyPattern = (): Promise<HourlyPatternPoint[]> =>
+/** 'foto' = respaldo congelado en `snapshotDate` (AAAA-MM-DD): no es una consulta de ahora. */
+export interface HourlyPattern {
+  source: 'consulta' | 'foto';
+  snapshotDate: string | null;
+  hours: HourlyPatternPoint[];
+}
+
+/** null = el backend no respondió. */
+export const fetchHourlyPattern = (): Promise<HourlyPattern | null> =>
   fetch(`${API_BASE_URL}/api/v1/air-quality/hourly-pattern`)
-    .then(r => { if (!r.ok) throw new Error(); return r.json() as Promise<HourlyPatternPoint[]>; })
+    .then((r): Promise<HourlyPattern> => { if (!r.ok) throw new Error(); return r.json(); })
     .catch(() => {
       console.warn('[EcoPulse] Backend no disponible — sin patrón horario real.');
-      return [] as HourlyPatternPoint[];
+      return null;
     });
 
 // --------------------------------------------------
@@ -87,8 +99,8 @@ export interface SeriePorSensorData {
   sensors: SensorSerie[];
   labels: string[];
   average: number[];
-  refValue: number;
-  refLabel: string;
+  refValue: number | null;
+  refLabel: string | null;
   unit: string;
 }
 
@@ -281,7 +293,7 @@ export const fetchHealthyRoute = (start: [number, number], end: [number, number]
 export const askChatbot = async (
   message: string,
   currentPage: string = 'inicio'
-): Promise<{ reply: string; aiActions?: UIAction[] }> => {
+): Promise<{ reply: string; aiActions?: UIAction[]; trace?: DecisionTrace[] }> => {
   try {
     const response = await fetch(`${API_BASE_URL}/api/chat/`, {
       method: 'POST',
@@ -300,6 +312,7 @@ export const askChatbot = async (
     return {
       reply: data.reply ?? data.response ?? '',
       aiActions: data.aiActions ?? data.ai_actions ?? [],
+      trace: data.trace ?? [],
     };
   } catch (error) {
     console.warn('[EcoPulse] Backend offline o error en IA — usando fallback local.');

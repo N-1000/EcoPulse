@@ -4,7 +4,7 @@
 // completa de Cali, titulares, píldora ICA y botón de scroll.
 // ===================================================
 import { useAirQuality } from '../../hooks/useAirQuality';
-import { getIcaLevel } from '../../utils/airQuality';
+import { getIcaLevel, SIN_DATO_GRIS } from '../../utils/airQuality';
 import { ChevronDown, MessageCircle } from 'lucide-react';
 
 interface HeroBannerProps {
@@ -18,7 +18,9 @@ interface HeroBannerProps {
 
 const HeroBanner = ({ onExploreMap, onOpenChat }: HeroBannerProps) => {
   const { metrics } = useAirQuality();
-  const icaInfo = getIcaLevel(metrics.icaGeneral);
+  const ica = metrics.icaGeneral;
+  const icaInfo = ica == null ? null : getIcaLevel(ica);
+  const icaColor = icaInfo?.color ?? SIN_DATO_GRIS;
 
   const scrollToDatos = () => {
     document.getElementById('sec-datos')?.scrollIntoView({ behavior: 'smooth' });
@@ -29,7 +31,7 @@ const HeroBanner = ({ onExploreMap, onOpenChat }: HeroBannerProps) => {
 
       {/* ── Nueva Ilustración HD de Cali (16:9 de ultra alta resolución) ── */}
       <img
-        src="/images/cali.png"
+        src={`${import.meta.env.BASE_URL}images/cali.png`}
         alt="Santiago de Cali - Cristo Rey y Farallones"
         className="absolute inset-0 w-full h-full object-cover object-[center_35%] opacity-95 scale-100"
       />
@@ -58,7 +60,7 @@ const HeroBanner = ({ onExploreMap, onOpenChat }: HeroBannerProps) => {
           </h1>
 
           <p className="text-base sm:text-lg md:text-xl text-emerald-50 font-medium max-w-xl mx-auto drop-shadow-lg" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.6)' }}>
-            Monitoreo atmosférico de alta resolución en tiempo real para proteger tu salud y planificar tus actividades al aire libre.
+            Monitoreo del aire de Cali para proteger tu salud y planificar tus actividades al aire libre.
           </p>
         </div>
 
@@ -85,11 +87,11 @@ const HeroBanner = ({ onExploreMap, onOpenChat }: HeroBannerProps) => {
 
             <div className="flex items-baseline gap-2.5">
               <span className="text-3xl sm:text-5xl font-black text-[#1A1A18] tracking-tight">
-                ICA {metrics.icaGeneral}
+                ICA {ica ?? '–'}
               </span>
               <span className="text-2xl text-[#9C9C92] font-light">·</span>
-              <span className="text-3xl sm:text-5xl font-black" style={{ color: icaInfo.color }}>
-                {icaInfo.label}
+              <span className="text-3xl sm:text-5xl font-black" style={{ color: icaColor }}>
+                {icaInfo?.label ?? 'Sin datos'}
               </span>
             </div>
 
@@ -102,11 +104,13 @@ const HeroBanner = ({ onExploreMap, onOpenChat }: HeroBannerProps) => {
             className="px-5 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest shadow-lg"
             style={{
               background: 'rgba(255,255,255,0.92)',
-              color: icaInfo.color,
+              color: icaColor,
               backdropFilter: 'blur(10px)',
             }}
           >
-            Calidad del aire {icaInfo.label.toLowerCase()} en Santiago de Cali
+            {icaInfo
+              ? `Calidad del aire ${icaInfo.label.toLowerCase()} en Santiago de Cali`
+              : 'Sin datos de calidad del aire en Santiago de Cali'}
           </div>
 
           {/* Entrada al chat desde el Hero -- ver comentario de onOpenChat arriba */}
@@ -127,12 +131,7 @@ const HeroBanner = ({ onExploreMap, onOpenChat }: HeroBannerProps) => {
           <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-10 text-xs text-stone-800 font-bold bg-white/75 backdrop-blur-md px-6 py-2 rounded-full border border-white/60 shadow-md">
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-600"></span>
-              <span>Sensores IoT en tiempo real</span>
-            </div>
-            <div className="hidden sm:inline-block text-stone-400">·</div>
-            <div className="flex items-center gap-2">
-              <span className="text-[#2D6A4F] font-bold">22 Comunas</span>
-              <span>monitoreadas</span>
+              <span>Sensores de la red Tángara en Cali</span>
             </div>
             <div className="hidden sm:inline-block text-stone-400">·</div>
             <div className="flex items-center gap-2">

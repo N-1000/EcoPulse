@@ -2,7 +2,7 @@
 // ECOPULSE 2026 - services/mapData.ts
 // >>> FUENTE ÚNICA DE VERDAD PARA CAPAS DE MAPAS <<<
 // Centraliza capas WMS (IDESC / Alcaldía de Cali),
-// vientos en vivo (Open-Meteo) y proyección geográfica.
+// viento actual (Open-Meteo) y proyección geográfica.
 // ===================================================
 
 export interface WMSLayerConfig {
@@ -61,8 +61,8 @@ export const CALI_WMS_LAYERS: WMSLayerConfig[] = [
 ];
 
 export interface WindData {
-  speed: number;        // km/h
-  direction: number;    // grados (0-360)
+  speed: number | null;     // km/h; null = sin datos de Open-Meteo
+  direction: number | null; // grados (0-360); null = sin datos
   streams: [number, number][][]; // polilíneas [lat, lng][]
   animationDuration: string;
 }
@@ -90,19 +90,16 @@ export const generateWindStreams = (direction: number, center = CALI_CENTER): [n
   });
 };
 
-/** Consulta velocidad y dirección real del viento en Cali vía Open-Meteo API */
-export const fetchRealWind = async (): Promise<{ speed: number; direction: number }> => {
+/** Velocidad y dirección actuales del viento en Cali (Open-Meteo). null = sin datos. */
+export const fetchRealWind = async (): Promise<{ speed: number; direction: number } | null> => {
   try {
     const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=3.4516&longitude=-76.5320&current=wind_speed_10m,wind_direction_10m');
     const data = await res.json();
-    if (data?.current) {
-      return {
-        speed: data.current.wind_speed_10m ?? 10,
-        direction: data.current.wind_direction_10m ?? 270,
-      };
-    }
+    const speed = data?.current?.wind_speed_10m;
+    const direction = data?.current?.wind_direction_10m;
+    if (typeof speed === 'number' && typeof direction === 'number') return { speed, direction };
   } catch (e) {
-    console.warn('[EcoPulse] Error al consultar Open-Meteo viento, usando por defecto:', e);
+    console.warn('[EcoPulse] Error al consultar Open-Meteo viento:', e);
   }
-  return { speed: 10, direction: 270 };
+  return null;
 };

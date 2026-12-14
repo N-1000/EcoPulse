@@ -52,6 +52,15 @@
 #      ahora lo hubiera bloqueado al arranque, asi que la correccion en
 #      el origen ya no es opcional. El parche temporal del lado de
 #      EcoPulse (chat.py) se retira en el mismo commit.
+#
+# ACTUALIZACION 2026-12-07 (demo publica): las 4 preguntas sugeridas del
+# chat (EcopulseChat.tsx) y los saludos "buenas"/"buenos dias"/"buenas
+# noches"/"buen dia" entran como frase exacta, para que no dependan del
+# score de Nivel 1 (lo vigila backend/tests/test_frases_fijas_demo.py).
+# normalize() quita tildes pero protege la ñ: "manana" y "mañana" son
+# textos distintos para Nivel 0. Cada frase que lleva esa palabra se
+# declara dos veces, con ñ y sin ñ (esta ultima es comun al escribir
+# desde el celular).
 
 client: ecopulse
 
@@ -65,6 +74,10 @@ intents:
       - "chao"
       - "como estas"
       - "todo bien por aca"
+      - "buenas"
+      - "buenos dias"
+      - "buenas noches"
+      - "buen dia"
     entity: []
     action: ["reply_greeting"]
     sensitive: false
@@ -74,14 +87,31 @@ intents:
     phrases:
       - "nodo con mayor contaminacion"
       - "mas contaminado"
+      - "cual es el nodo con mayor contaminacion ahora mismo"
     entity: []
     action: ["navigate"]
+    sensitive: false
+
+  # Declarada tambien en canonical.yaml (mismo action/efecto/sensitive).
+  # Aca solo para la pregunta sugerida del chat (EcopulseChat.tsx), que
+  # llega siempre igual y no debe depender del score de Nivel 1.
+  - name: consultar_parques_zonas_verdes
+    efecto: consulta
+    phrases:
+      # Sin "y"/"o": MuadDib escala a Nivel 2 una clausula con conector
+      # (conector_sin_division) aunque coincida exacto aca.
+      - "que zonas verdes hay en cali"
+    entity: []
+    action: ["show_green_zones"]
     sensitive: false
 
   - name: consultar_pronostico
     efecto: consulta
     phrases:
+      - "calidad del aire mañana"
       - "calidad del aire manana"
+      - "cual sera la calidad del aire mañana"
+      - "cual sera la calidad del aire manana"
       - "pronostico"
       - "prediccion"
     entity: []
@@ -92,6 +122,7 @@ intents:
     efecto: consulta
     phrases:
       - "ruta es mas saludable"
+      - "que ruta es mas saludable para salir a correr"
       - "correr"
     entity: []
     action: ["navigate"]

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from typing import Any
 
 import logging
@@ -45,6 +46,12 @@ def _build_client() -> Client:
         password=settings.clickhouse_password,
         database=settings.clickhouse_database,
         secure=settings.clickhouse_secure,
+        # Segundos para abrir la conexión (el default de la librería es 10): sin
+        # ClickHouse, cada ping retiene un hilo durante este tiempo.
+        connect_timeout=3,
+        # El default es 300 s: una consulta colgada retenía su hilo (y a quienes
+        # esperan ese mismo resultado) cinco minutos.
+        send_receive_timeout=30,
         # Read-only a nivel de sesión: bloquea cualquier escritura accidental.
         settings={"readonly": 1},
     )
@@ -75,10 +82,27 @@ def query_rows(sql: str, parameters: dict[str, Any] | None = None) -> list[dict[
         return []
 
 
+# Con ClickHouse caído cada ping retiene un hilo hasta connect_timeout, y lo
+# llaman /health y todas las consultas sin caché: el fallo se recuerda un rato.
+SEGUNDOS_SIN_REPETIR_PING = 10.0
+_ping_fallido_en: float | None = None
+
+
+def olvidar_ping_fallido() -> None:
+    global _ping_fallido_en
+    _ping_fallido_en = None
+
+
 def ping() -> bool:
     """Comprueba la conectividad con ClickHouse."""
+    global _ping_fallido_en
+    if _ping_fallido_en is not None and time.monotonic() - _ping_fallido_en < SEGUNDOS_SIN_REPETIR_PING:
+        return False
     try:
-        return get_client().query("SELECT 1").result_rows[0][0] == 1
+        if get_client().query("SELECT 1").result_rows[0][0] == 1:
+            _ping_fallido_en = None
+            return True
     except Exception as exc:
         logger.warning("Fallo en ping a ClickHouse: %s", exc)
-        return False
+    _ping_fallido_en = time.monotonic()
+    return False
