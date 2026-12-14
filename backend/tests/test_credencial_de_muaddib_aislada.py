@@ -41,3 +41,12 @@ def test_la_imagen_final_no_hereda_la_etapa_del_token():
     etapas = re.split(r"(?m)^FROM ", DOCKERFILE.read_text(encoding="utf-8"))[1:]
     assert len(etapas) == 2
     assert "GITHUB_TOKEN" not in re.sub(r"(?m)^\s*#.*$", "", etapas[-1])
+
+
+def test_el_log_publico_del_ci_no_muestra_codigo_de_muaddib():
+    """Los logs de Actions de un repo público los lee cualquiera, y el traceback
+    largo de pytest copia el código de cada función, también las de MuadDib."""
+    pasos = yaml.safe_load(CI.read_text(encoding="utf-8"))["jobs"]["backend"]["steps"]
+    comando = next(c for c in (str(p.get("run", "")) for p in pasos) if "-m pytest" in c)
+    for opcion in ("--tb=line", "--show-capture=no", "--disable-warnings"):
+        assert opcion in comando, comando
