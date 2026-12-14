@@ -8,6 +8,15 @@
 	# podría reconfigurar el proxy. Por eso `systemctl reload caddy` no funciona;
 	# para aplicar cambios, `systemctl restart caddy` (como hace arranque.sh).
 	admin off
+	# Sin plazos, quien manda cabeceras o cuerpo a cuentagotas retiene la
+	# conexión para siempre. `write` queda sin tope: el chat puede tardar.
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 15s
+			idle 2m
+		}
+	}
 }
 
 {$DOMINIO} {
