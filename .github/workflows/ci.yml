@@ -104,11 +104,16 @@ jobs:
           git config --global core.sshCommand "ssh -i $HOME/.ssh/muaddib_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts"
           git config --global url."ssh://git@github.com/N-1000/MuadDib".insteadOf "https://github.com/N-1000/MuadDib"
 
-      - name: Instalar dependencias del backend
+      # Solo git mientras la llave está: instalar ejecuta código de terceros.
+      # El commit sale de requirements.txt, única fuente del pin.
+      - name: Descargar MuadDib
         run: |
-          python -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/python" -m pip install --upgrade pip==26.2.2 setuptools==84.2.1
-          "$RUNNER_TEMP/venv/bin/python" -m pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+          linea=$(grep -E '^git\+https://github\.com/N-1000/MuadDib\.git@[0-9a-f]{40}' backend/requirements.txt)
+          sha=${linea##*@}
+          sha=${sha%%#*}
+          git init -q "$RUNNER_TEMP/muaddib"
+          git -C "$RUNNER_TEMP/muaddib" fetch -q --depth 1 https://github.com/N-1000/MuadDib.git "$sha"
+          git -C "$RUNNER_TEMP/muaddib" checkout -q FETCH_HEAD
 
       - name: Retirar la clave de despliegue
         if: always()
@@ -116,6 +121,13 @@ jobs:
           rm -f "$HOME/.ssh/muaddib_deploy"
           git config --global --unset core.sshCommand || true
           git config --global --unset-all url.ssh://git@github.com/N-1000/MuadDib.insteadOf || true
+
+      - name: Instalar dependencias del backend
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install --upgrade pip==26.2.2 setuptools==84.2.1
+          grep -vE '^git\+' backend/requirements.txt > "$RUNNER_TEMP/requirements-sin-muaddib.txt"
+          "$RUNNER_TEMP/venv/bin/python" -m pip install -r "$RUNNER_TEMP/requirements-sin-muaddib.txt" -r backend/requirements-dev.txt "$RUNNER_TEMP/muaddib"
 
       - name: Cache del modelo de embeddings
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
