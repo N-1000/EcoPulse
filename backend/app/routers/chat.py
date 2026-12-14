@@ -34,7 +34,9 @@ from app.utils.node_metrics import hay_datos_en_vivo, nodo_peor_ica, texto_sin_d
 
 from intent_router.llm_engine import resolver_escaladas
 from intent_router.metrics import EventoDecision, hit_rate, log_decision
+from intent_router.normalizer import normalize
 from intent_router.router import Decision, resolve_async
+from intent_router.splitter import dividir_por_conectores
 
 logger = logging.getLogger(__name__)
 
@@ -49,6 +51,7 @@ with _RESPUESTAS_PATH.open("r", encoding="utf-8") as _f:
 
 GENERIC_ESCALATION_REPLY: str = _RESPUESTAS["escalada"]["generica"]
 MENSAJE_MUY_LARGO: str = _RESPUESTAS["validacion"]["mensaje_muy_largo"]
+MENSAJE_DEMASIADAS_PARTES: str = _RESPUESTAS["validacion"]["demasiadas_partes"]
 NO_CAPACIDAD: dict[str, str] = _RESPUESTAS["no_capacidad"]
 NO_DESAGREGADO: dict[str, str] = _RESPUESTAS["no_desagregado"]
 OFERTAS: dict[str, dict[str, Any]] = _RESPUESTAS["ofertas"]
@@ -95,6 +98,11 @@ def _texto_no_capacidad(intencion: str) -> str:
 # abrir la puerta a abuso de costo. Validado acá, no en ChatRequest
 # (nunca se toca ese modelo).
 MAX_LARGO_MENSAJE = 500
+
+# Cada parte separada por un conector ("y", "o", "pero"...) puede costar una
+# inferencia de Nivel 1: 500 caracteres daban 46, segundos de CPU por pedido.
+# Los corpus reales no pasan de 2.
+MAX_PARTES_MENSAJE = 8
 _GREETING_TEXTS: list[str] = _RESPUESTAS["saludos"]
 _PANCE = _RESPUESTAS["planes"]["pance"]
 _CAMINATA_TEXTS: list[str] = _RESPUESTAS["planes"]["caminata"]
@@ -333,6 +341,11 @@ async def process_chat(request: Request, chat_request: ChatRequest) -> ChatRespo
             "chat: mensaje de %d caracteres rechazado (máximo %d)", len(chat_request.message), MAX_LARGO_MENSAJE
         )
         return ChatResponse(reply=MENSAJE_MUY_LARGO, ai_actions=[])
+
+    partes = len(dividir_por_conectores(normalize(chat_request.message)))
+    if partes > MAX_PARTES_MENSAJE:
+        logger.warning("chat: mensaje con %d partes rechazado (máximo %d)", partes, MAX_PARTES_MENSAJE)
+        return ChatResponse(reply=MENSAJE_DEMASIADAS_PARTES, ai_actions=[])
 
     motor = getattr(request.app.state, "muaddib_router", None)
     if motor is None:
