@@ -57,8 +57,8 @@ class RouteRequest(BaseModel):
     # transport_mode): rechaza "3.45" (string numérico) y True/False
     # (bool -- subclase de int en Python, Pydantic en modo laxo lo
     # coerciona a float sin avisar) en vez de colarlos como coordenada válida.
-    start: List[float] = Field(strict=True)  # [lat, lng]
-    end: List[float] = Field(strict=True)    # [lat, lng]
+    start: List[float] = Field(strict=True, max_length=2)  # [lat, lng]
+    end: List[float] = Field(strict=True, max_length=2)    # [lat, lng]
     # Los mismos valores que TransportMode en src/types/index.ts.
     transport_mode: Literal["walk", "bike", "skates", "skateboard", "escooter"]
 

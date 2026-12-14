@@ -20,6 +20,10 @@ from app.routers import meta, nodes, routing, air_quality, chat, news
 
 logger = logging.getLogger(__name__)
 
+# La validación corre antes del límite por IP: sin tope, un cuerpo de 60 KB
+# devolvía megabytes de errores.
+MAX_ERRORES = 10
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -66,7 +70,7 @@ async def _entrada_invalida(_request: Request, exc: RequestValidationError) -> J
     El handler por defecto devuelve el valor recibido; con NaN o un sustituto
     suelto (\ud800) no se puede serializar y la respuesta salía como 500.
     """
-    errores = [{"type": e["type"], "loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()]
+    errores = [{"type": e["type"], "loc": list(e["loc"]), "msg": e["msg"]} for e in exc.errors()[:MAX_ERRORES]]
     return JSONResponse(status_code=422, content={"detail": errores})
 
 app.include_router(chat.router)
