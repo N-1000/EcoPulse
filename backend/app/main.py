@@ -25,6 +25,17 @@ logger = logging.getLogger(__name__)
 MAX_ERRORES = 10
 
 
+def _sin_query_string(record: logging.LogRecord) -> bool:
+    """El log de acceso ya lleva la IP: sin esto llevaba además las coordenadas pedidas."""
+    if isinstance(record.args, tuple) and len(record.args) == 5:
+        cliente, metodo, ruta, version, estado = record.args
+        record.args = (cliente, metodo, str(ruta).split("?", 1)[0], version, estado)
+    return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_sin_query_string)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Config y modelo de MuadDib se cargan una sola vez acá, no por request.
